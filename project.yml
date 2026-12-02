@@ -35,8 +35,8 @@ targets:
       path: Sources/Info.plist
       properties:
         CFBundleDisplayName: Stupid Underdog Pick
-        CFBundleShortVersionString: "1.3.6"
-        CFBundleVersion: "19"
+        CFBundleShortVersionString: "1.3.7"
+        CFBundleVersion: "20"
         CFBundleIconName: AppIcon
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -73,10 +73,20 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+# XcodeGen wants schemes as a map keyed by name; the earlier list form was
+# silently ignored, so the project had no shared scheme and tests couldn't run.
 schemes:
-  - name: Stupid Underdog Pick
+  Stupid Underdog Pick:
     build:
       targets:
-        Stupid Underdog Pick: [run]
+        Stupid Underdog Pick: all
         Stupid Underdog PickTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - Stupid Underdog PickTests
+    archive:
+      config: Release
 
