@@ -8,6 +8,23 @@ struct RootView: View {
   @Environment(\.scenePhase) private var scenePhase
   @State private var showOnboarding = false
   @State private var lastUpdateCheck: Date?
+  /// Open postseason contests, for PostseasonBanner (web-only contests).
+  @State private var openContestIds: [String] = []
+  @State private var showPostseasonBanner = false
+  @State private var lastContestCheck: Date?
+
+  /// Any open postseason contest the user hasn't dismissed -> banner.
+  /// Launch + foreground, at most every 15 minutes.
+  private func checkPostseasonContests(force: Bool = false) async {
+    guard let client = appState.client else { return }
+    if !force, let last = lastContestCheck, Date().timeIntervalSince(last) < 15 * 60 { return }
+    lastContestCheck = Date()
+    let ids = await PostseasonContestService(client: client).openContestIds()
+    openContestIds = ids
+    withAnimation(.easeOut(duration: 0.2)) {
+      showPostseasonBanner = PostseasonBannerStore.shouldShow(openIds: ids)
+    }
+  }
 
   /// App Store + app_version_config check. Runs on launch and again when
   /// the app returns to the foreground (people leave it open for days),
@@ -68,10 +85,22 @@ struct RootView: View {
       }
     }
     .overlay(alignment: .top) {
-      if let config = appState.updateAvailable {
-        UpdateBanner(config: config) { appState.updateAvailable = nil }
-          .padding(.top, 8)
+      VStack(spacing: 8) {
+        if let config = appState.updateAvailable {
+          UpdateBanner(config: config) { appState.updateAvailable = nil }
+        }
+        if showPostseasonBanner && appState.authChecked {
+          PostseasonBanner(
+            onOpen: { UIApplication.shared.open(PostseasonBanner.webURL) },
+            onDismiss: {
+              PostseasonBannerStore.dismiss(openIds: openContestIds)
+              withAnimation(.easeOut(duration: 0.2)) { showPostseasonBanner = false }
+            }
+          )
+          .transition(.move(edge: .top).combined(with: .opacity))
+        }
       }
+      .padding(.top, 8)
     }
     .fullScreenCover(isPresented: Binding(
       get: { appState.pendingGroupJoinToken != nil },
@@ -125,9 +154,12 @@ struct RootView: View {
     // latest_version if it's ahead of this build and the user hasn't
     // already dismissed that specific version.
     .task { await checkForUpdate(force: true) }
+    // client is nil until launch setup finishes; re-run when it appears.
+    .task(id: appState.client == nil) { await checkPostseasonContests(force: true) }
     .onChange(of: scenePhase) { _, phase in
       guard phase == .active else { return }
       Task { await checkForUpdate() }
+      Task { await checkPostseasonContests() }
       // Cached for 5 minutes, so this only refetches when actually stale.
       if let client = appState.client {
         Task {
