@@ -28,6 +28,10 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.stupidunderdogpick.app
         SWIFT_VERSION: 5.9
         CODE_SIGN_ENTITLEMENTS: Sources/StupidUnderdogPick.entitlements
+        # Team pinned here: without it every `xcodegen generate` drops the team and
+        # Archive fails with "requires a development team" (1.3.7 overnight, Dec 2 2026).
+        DEVELOPMENT_TEAM: 8HDX48DM4U
+        CODE_SIGN_STYLE: Automatic
         ALWAYS_SEARCH_USER_PATHS: NO
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
