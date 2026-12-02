@@ -40,7 +40,7 @@ targets:
       properties:
         CFBundleDisplayName: Stupid Underdog Pick
         CFBundleShortVersionString: "1.3.7"
-        CFBundleVersion: "20"
+        CFBundleVersion: "21"
         CFBundleIconName: AppIcon
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
