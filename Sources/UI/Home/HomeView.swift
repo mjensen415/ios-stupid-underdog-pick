@@ -291,6 +291,9 @@ struct HomeView: View {
   @State private var showShareSheet = false
   @State private var dismissingIntro = false
   @State private var showProfile = false
+  /// Postseason (1.3.8): native contests, no web hand-off.
+  @State private var showContests = false
+  @State private var openContests: [Contest] = []
 
   // groups-create-invite is admin-only server-side (assertIsGroupAdmin) --
   // only owner/admin rows can actually generate a link.
@@ -352,6 +355,7 @@ struct HomeView: View {
             LiveTickerStrip(topPadding: BoldTheme.Space.s3)
             if viewModel.hasLoaded {
               contestsSection
+              postseasonSection
               if proStore.showEntry(flags: featureFlags) {
                 sectionHeader("Pro")
                 NavigationLink { ProView() } label: { ProEntryCard() }
@@ -396,6 +400,7 @@ struct HomeView: View {
         }
       }
       .refreshable {
+        await loadOpenContests()
         if let userId = appState.session?.user.id {
           await viewModel.load(userId: userId, sport: sport.rawValue)
         }
@@ -406,6 +411,10 @@ struct HomeView: View {
       .navigationDestination(item: $pushGlobalBoard) { game in
         GlobalBoardView(game: game)
       }
+      .navigationDestination(isPresented: $showContests) {
+        ContestsHubView()
+      }
+      .task { await loadOpenContests() }
       .sheet(isPresented: $showCreateGroup) {
         CreateGroupView {
           if let userId = appState.session?.user.id {
@@ -585,6 +594,25 @@ struct HomeView: View {
     }
   }
 
+  /// Open postseason contests the app plays natively, one card each.
+  @ViewBuilder private var postseasonSection: some View {
+    if !openContests.isEmpty {
+      sectionHeader("Postseason", link: "All", action: { showContests = true })
+      VStack(spacing: BoldTheme.Space.cardGap) {
+        ForEach(openContests) { c in
+          NavigationLink { ContestDetailView(contest: c) } label: { ContestSummaryRow(contest: c) }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("home-contest-\(c.id)")
+        }
+      }
+    }
+  }
+
+  private func loadOpenContests() async {
+    guard let client, let all = try? await ContestsService(client: client).contests() else { return }
+    openContests = ContestLogic.hub(all).open
+  }
+
   private func sectionHeader(_ title: String, link: String? = nil, action: (() -> Void)? = nil) -> some View {
     HStack(alignment: .firstTextBaseline) {
       Text(title).font(BoldTheme.Fonts.body(16, weight: .bold)).foregroundColor(BoldTheme.Colors.text)
@@ -618,10 +646,10 @@ struct HomeView: View {
         // This week's pick: the one solid-yellow block on the screen (#19).
         if let primarySport, primarySeasonOver {
           // Regular season over: no weekly pick card (the final week's card
-          // would read "No pick this week" forever). Point to the web, where
-          // postseason contests are.
+          // would read "No pick this week" forever). Point to the in-app
+          // postseason contests (1.3.8; 1.3.7 sent people to the web).
           SeasonOverBlock(sport: primarySport == "cfb" ? "CFB" : "Pro Ball", finalWeek: primarySport == "cfb" ? viewModel.cfbContext?.week : viewModel.nflContext?.week) {
-            UIApplication.shared.open(PostseasonBanner.webURL.appendingPathComponent("contests"))
+            showContests = true
           }
           .padding(.top, BoldTheme.Space.s4)
         } else if let primarySport {
@@ -1013,14 +1041,15 @@ struct SeasonOverBlock: View {
         Text("The regular season is over")
           .font(BoldTheme.Fonts.body(22, weight: .bold))
           .foregroundColor(BoldTheme.Colors.text)
-        Text(verbatim: "\(finalWeek.map { "Week \(formatWeekLabel($0)) was the last week. " } ?? "")Season standings are final. Postseason contests are on the web.")
+        Text(verbatim: "\(finalWeek.map { "Week \(formatWeekLabel($0)) was the last week. " } ?? "")Season standings are final. Play the postseason contests right here.")
           .font(BoldTheme.Fonts.body(14))
           .foregroundColor(BoldTheme.Colors.textDim)
           .fixedSize(horizontal: false, vertical: true)
       }
       Button("Postseason contests", action: action)
         .buttonStyle(SupInkButtonStyle())
-        .accessibilityHint("Opens stupidunderdogpick.com in Safari")
+        .accessibilityHint("Opens the postseason contests")
+        .accessibilityIdentifier("season-over-contests")
     }
     .padding(BoldTheme.Space.cardPad)
     .frame(maxWidth: .infinity, alignment: .leading)
