@@ -63,7 +63,8 @@ struct PostseasonBanner: View {
             .font(BoldTheme.Fonts.body(13, weight: .semibold))
             .foregroundColor(BoldTheme.Colors.text)
             .multilineTextAlignment(.leading)
-            .lineLimit(2)
+            // No line limit: at large Dynamic Type sizes the banner grows
+            // and RootView's safe-area inset pushes the screen down with it.
             .fixedSize(horizontal: false, vertical: true)
           Spacer(minLength: 4)
           Image(systemName: "arrow.up.right")
@@ -79,17 +80,20 @@ struct PostseasonBanner: View {
         Image(systemName: "xmark")
           .font(.system(size: 11, weight: .bold))
           .foregroundColor(BoldTheme.Colors.textFaint)
-          .frame(width: 28, height: 28)
+          .frame(width: 44, height: 44)  // 44pt tap target
           .contentShape(Rectangle())
       }
       .accessibilityLabel("Dismiss")
     }
-    .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 8)
-    // Same solid backing as UpdateBanner: it floats over screen content.
+    .padding(.leading, 14).padding(.trailing, 2).padding(.vertical, 2)
+    // Solid backing, same as UpdateBanner.
     .background(BoldTheme.Colors.card)
     .background(BoldTheme.Colors.bgPage)
     .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(BoldTheme.Colors.border, lineWidth: 1))
     .clipShape(RoundedRectangle(cornerRadius: 14))
     .padding(.horizontal, 14)
+    // Scales with Dynamic Type, capped at AX2: at AX5 on an iPhone SE the
+    // uncapped banner took ~40% of the screen above the page.
+    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
   }
 }
