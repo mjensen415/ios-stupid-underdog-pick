@@ -13,7 +13,7 @@
 | PR | What | State |
 |---|---|---|
 | ios #7 | 1.3.7 (22) banner overlap fix (the build that's live) | open, not merged |
-| ios (this PR) | 1.3.8 (23) native contests, stacked on #7 | open, not merged |
+| ios #8 | 1.3.8 (23) native contests, stacked on #7 | open, not merged |
 | winner-circle-dev #98 | Records the prod `get_contests` change (hide open contests from builds ≤ 22) | open, not merged; already applied to prod |
 
 ## What 1.3.8 does
