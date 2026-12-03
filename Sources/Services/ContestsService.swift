@@ -87,19 +87,23 @@ extension JSONDecoder.DateDecodingStrategy {
 }
 
 enum ContestDates {
+  /// ISO 8601 with no, 3 or 6 fractional digits (Postgres sends microseconds:
+  /// "2026-11-27T17:25:30.342296+00:00"), or Postgres' space-separated form.
   static func parse(_ s: String) -> Date? {
+    var t = s.replacingOccurrences(of: " ", with: "T")
+    // Trim fractional seconds to milliseconds: ISO8601DateFormatter only
+    // takes 3 digits.
+    if let dot = t.firstIndex(of: ".") {
+      let digits = t[t.index(after: dot)...].prefix { $0.isNumber }
+      let end = t.index(dot, offsetBy: digits.count + 1)
+      t.replaceSubrange(dot..<end, with: "." + String(digits.prefix(3)).padding(toLength: 3, withPad: "0", startingAt: 0))
+    }
+    // "+00" -> "+00:00"
+    if let r = t.range(of: #"[+-]\d{2}$"#, options: .regularExpression) { t.replaceSubrange(r, with: t[r] + ":00") }
     let plain = ISO8601DateFormatter()
-    if let d = plain.date(from: s) { return d }
+    if let d = plain.date(from: t) { return d }
     let frac = ISO8601DateFormatter()
     frac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-    if let d = frac.date(from: s) { return d }
-    // "2026-12-05 17:00:00+00" style
-    let f = DateFormatter()
-    f.locale = Locale(identifier: "en_US_POSIX")
-    for fmt in ["yyyy-MM-dd HH:mm:ssXXXXX", "yyyy-MM-dd HH:mm:ssX", "yyyy-MM-dd HH:mm:ss.SSSSSSXXXXX"] {
-      f.dateFormat = fmt
-      if let d = f.date(from: s) { return d }
-    }
-    return nil
+    return frac.date(from: t)
   }
 }

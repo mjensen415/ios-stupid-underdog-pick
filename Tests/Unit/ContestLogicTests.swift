@@ -35,6 +35,26 @@ final class ContestLogicTests: XCTestCase {
     XCTAssertNotNil(rows.first?.last_kickoff, "fractional seconds must decode")
   }
 
+  func testParsesEveryTimestampShapePostgresSends() {
+    let expected = ISO8601DateFormatter().date(from: "2026-11-27T17:25:30Z")!
+    for s in ["2026-11-27T17:25:30+00:00", "2026-11-27T17:25:30Z", "2026-11-27T17:25:30.342296+00:00",
+              "2026-11-27T17:25:30.342+00:00", "2026-11-27 17:25:30+00", "2026-11-27T17:25:30.3+00:00"] {
+      guard let d = ContestDates.parse(s) else { XCTFail("didn't parse \(s)"); continue }
+      XCTAssertEqual(d.timeIntervalSince(expected), 0, accuracy: 1, s)
+    }
+    XCTAssertNil(ContestDates.parse("not a date"))
+  }
+
+  func testDecodesAGamesViewRow() throws {
+    // Exactly what v_games_named returns for the columns ContestsService asks for
+    // (no notes / is_cfp: those come from other tables).
+    let json = #"[{"id":"9e8c8b1a-0631-4d8c-8b4e-2128154e33e7","start_time":"2026-12-04T17:25:30.342296+00:00","status":"scheduled","home_team_id":"b387d644-b323-4898-8edc-ed2f90dcea7b","away_team_id":"496c17df-bad1-4b02-8248-ffe8a631dd41","home_name":"Buffalo Bulls","away_name":"Toledo Rockets","home_short":"Buffalo","away_short":"Toledo","home_logo_url":null,"away_logo_url":null,"latest_spread":3.5,"home_points":null,"away_points":null,"picks_locked":null}]"#
+    let games = try ContestsService.decoder().decode([ContestGame].self, from: Data(json.utf8))
+    XCTAssertEqual(games.first?.homeLabel, "Buffalo")
+    XCTAssertEqual(games.first?.latest_spread, 3.5)
+    XCTAssertFalse(games.first?.is_cfp ?? true)
+  }
+
   func testDecodesStateWithGroupOverride() throws {
     let json = #"{"contest_id":"cfb-2026-bowl-games","group_id":"00000000-0000-0000-0000-0000000000d4","entry_group_id":"00000000-0000-0000-0000-0000000000d4","custom_cap":true,"cap":3,"used":1,"first_kickoff":"2026-12-19T16:00:00+00:00","setting_locked":false,"picks":[{"game_id":"00000000-0000-0000-0000-0000000000c3","picked_team_id":"00000000-0000-0000-0000-0000000000a1","locked_spread":6.5,"locked":false,"created_at":"2026-12-04T10:00:00+00:00"}]}"#
     let s = try ContestsService.decoder().decode(ContestState.self, from: Data(json.utf8))

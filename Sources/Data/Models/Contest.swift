@@ -73,6 +73,13 @@ struct ContestGame: Decodable, Identifiable, Equatable {
   var notes: String? = nil
   var is_cfp: Bool = false
 
+  /// notes and is_cfp aren't on v_games_named: ContestsService fills them in
+  /// from games and contest_games, so they're left out of decoding.
+  enum CodingKeys: String, CodingKey {
+    case id, start_time, status, home_team_id, away_team_id, home_name, away_name, home_short, away_short,
+         home_logo_url, away_logo_url, latest_spread, home_points, away_points, picks_locked
+  }
+
   var homeLabel: String { home_short ?? home_name }
   var awayLabel: String { away_short ?? away_name }
   var isFinal: Bool { status == "final" && home_points != nil && away_points != nil }

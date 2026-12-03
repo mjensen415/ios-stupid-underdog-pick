@@ -191,7 +191,6 @@ private struct ContestDetailContent: View {
     .padding(BoldTheme.Space.cardPad)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(RoundedRectangle(cornerRadius: BoldTheme.Radius.card, style: .continuous).fill(BoldTheme.Colors.card))
-    .accessibilityElement(children: .combine)
   }
 
   // MARK: My picks
