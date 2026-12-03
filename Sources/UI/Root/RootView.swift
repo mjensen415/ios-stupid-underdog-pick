@@ -8,23 +8,6 @@ struct RootView: View {
   @Environment(\.scenePhase) private var scenePhase
   @State private var showOnboarding = false
   @State private var lastUpdateCheck: Date?
-  /// Open postseason contests, for PostseasonBanner (web-only contests).
-  @State private var openContestIds: [String] = []
-  @State private var showPostseasonBanner = false
-  @State private var lastContestCheck: Date?
-
-  /// Any open postseason contest the user hasn't dismissed -> banner.
-  /// Launch + foreground, at most every 15 minutes.
-  private func checkPostseasonContests(force: Bool = false) async {
-    guard let client = appState.client else { return }
-    if !force, let last = lastContestCheck, Date().timeIntervalSince(last) < 15 * 60 { return }
-    lastContestCheck = Date()
-    let ids = await PostseasonContestService(client: client).openContestIds()
-    openContestIds = ids
-    withAnimation(.easeOut(duration: 0.2)) {
-      showPostseasonBanner = PostseasonBannerStore.shouldShow(openIds: ids)
-    }
-  }
 
   /// App Store + app_version_config check. Runs on launch and again when
   /// the app returns to the foreground (people leave it open for days),
@@ -69,29 +52,16 @@ struct RootView: View {
     appState.pendingGroupJoinToken = token
   }
 
-  /// Update + postseason banners, stacked above the app (see body).
+  /// Update banner, stacked above the app (see body). The 1.3.7 postseason
+  /// "make your picks on the web" banner is gone: contests are native in
+  /// 1.3.8, and nothing sends people to the web without the owner's sign-off.
   @ViewBuilder private var topBanners: some View {
-    let showUpdate = appState.updateAvailable != nil
-    let showPostseason = showPostseasonBanner && appState.authChecked
-    if showUpdate || showPostseason {
-      VStack(spacing: 8) {
-        if let config = appState.updateAvailable {
-          UpdateBanner(config: config) { appState.updateAvailable = nil }
-        }
-        if showPostseason {
-          PostseasonBanner(
-            onOpen: { UIApplication.shared.open(PostseasonBanner.webURL) },
-            onDismiss: {
-              PostseasonBannerStore.dismiss(openIds: openContestIds)
-              withAnimation(.easeOut(duration: 0.2)) { showPostseasonBanner = false }
-            }
-          )
-        }
-      }
-      .padding(.vertical, 8)
-      .frame(maxWidth: .infinity)
-      .background(BoldTheme.Colors.bgPage, ignoresSafeAreaEdges: .top)
-      .transition(.move(edge: .top).combined(with: .opacity))
+    if let config = appState.updateAvailable {
+      UpdateBanner(config: config) { appState.updateAvailable = nil }
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(BoldTheme.Colors.bgPage, ignoresSafeAreaEdges: .top)
+        .transition(.move(edge: .top).combined(with: .opacity))
     }
   }
 
@@ -172,12 +142,9 @@ struct RootView: View {
     // latest_version if it's ahead of this build and the user hasn't
     // already dismissed that specific version.
     .task { await checkForUpdate(force: true) }
-    // client is nil until launch setup finishes; re-run when it appears.
-    .task(id: appState.client == nil) { await checkPostseasonContests(force: true) }
     .onChange(of: scenePhase) { _, phase in
       guard phase == .active else { return }
       Task { await checkForUpdate() }
-      Task { await checkPostseasonContests() }
       // Cached for 5 minutes, so this only refetches when actually stale.
       if let client = appState.client {
         Task {

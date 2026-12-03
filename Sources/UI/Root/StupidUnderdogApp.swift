@@ -61,6 +61,16 @@ struct StupidUnderdogApp: App {
           }
           print("[Config] client OK")
           #endif
+          #if DEBUG
+          // UI tests only: sign a seeded test account into a LOCAL Supabase
+          // (SUPABASE_URL env on localhost). Never runs against production.
+          if let email = env["SUP_UITEST_EMAIL"], let password = env["SUP_UITEST_PASSWORD"],
+             let host = URL(string: env["SUPABASE_URL"] ?? "")?.host, ["127.0.0.1", "localhost"].contains(host) {
+            try? await c.auth.signOut()
+            do { _ = try await c.auth.signIn(email: email, password: password) }
+            catch { print("[UITest] local sign-in failed:", error) }
+          }
+          #endif
           // Try to fetch existing session
           do {
             let current = try await c.auth.session
