@@ -33,18 +33,27 @@ final class PostseasonTests: XCTestCase {
 
   // MARK: PostseasonBannerStore
 
-  private let key = "dismissedPostseasonContestIds"
-  private var saved: Any?
+  // Own throwaway suite, never UserDefaults.standard: in the simulator that
+  // is the app's real prefs, and leftover dismissals hid the banner.
+  private let suiteName = "PostseasonTests.\(UUID().uuidString)"
+  private var original: UserDefaults!
 
   override func setUp() {
     super.setUp()
-    saved = UserDefaults.standard.object(forKey: key)
-    UserDefaults.standard.removeObject(forKey: key)
+    original = PostseasonBannerStore.defaults
+    PostseasonBannerStore.defaults = UserDefaults(suiteName: suiteName)!
   }
 
   override func tearDown() {
-    if let saved { UserDefaults.standard.set(saved, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
+    UserDefaults.standard.removePersistentDomain(forName: suiteName)
+    PostseasonBannerStore.defaults = original
     super.tearDown()
+  }
+
+  func testBannerStoreDoesNotTouchStandardDefaults() {
+    let before = UserDefaults.standard.stringArray(forKey: "dismissedPostseasonContestIds")
+    PostseasonBannerStore.dismiss(openIds: ["test-only-contest"])
+    XCTAssertEqual(UserDefaults.standard.stringArray(forKey: "dismissedPostseasonContestIds"), before)
   }
 
   func testBannerHiddenWithNoOpenContests() {

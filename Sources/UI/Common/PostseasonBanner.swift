@@ -30,8 +30,13 @@ struct PostseasonContestService {
 }
 
 enum PostseasonBannerStore {
+  /// Injectable so tests use their own suite: tests that wrote to
+  /// UserDefaults.standard left dismissals in the simulator app's prefs and
+  /// hid the banner during manual testing (1.3.7).
+  static var defaults: UserDefaults = .standard
+
   static var dismissedIds: Set<String> {
-    Set(UserDefaults.standard.stringArray(forKey: dismissedContestsKey) ?? [])
+    Set(defaults.stringArray(forKey: dismissedContestsKey) ?? [])
   }
 
   /// Show when at least one open contest hasn't been dismissed yet.
@@ -40,7 +45,7 @@ enum PostseasonBannerStore {
   }
 
   static func dismiss(openIds: [String]) {
-    UserDefaults.standard.set(Array(dismissedIds.union(openIds)).sorted(), forKey: dismissedContestsKey)
+    defaults.set(Array(dismissedIds.union(openIds)).sorted(), forKey: dismissedContestsKey)
   }
 }
 
