@@ -17,6 +17,8 @@ struct ContestsHubView: View {
           .font(BoldTheme.Fonts.body(14))
           .foregroundColor(BoldTheme.Colors.textDim)
           .fixedSize(horizontal: false, vertical: true)
+          // Same cap as the contest screen's intro (AX5 on an SE filled the screen).
+          .dynamicTypeSize(...DynamicTypeSize.accessibility1)
           .padding(.bottom, BoldTheme.Space.s2)
 
         if !loaded {

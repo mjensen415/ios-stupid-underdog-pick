@@ -38,6 +38,8 @@ private struct ContestDetailContent: View {
           .font(BoldTheme.Fonts.body(14))
           .foregroundColor(BoldTheme.Colors.textDim)
           .fixedSize(horizontal: false, vertical: true)
+          // At AX5 on an SE the uncapped intro filled the first screen.
+          .dynamicTypeSize(...DynamicTypeSize.accessibility1)
 
         tabs
         if vm.signedIn && !vm.groups.isEmpty { groupPicker }
@@ -96,6 +98,9 @@ private struct ContestDetailContent: View {
     }
     .padding(4)
     .background(Capsule().fill(BoldTheme.Colors.track))
+    // Three tabs in one row: past xxxLarge the labels truncated on an SE.
+    // VoiceOver still reads them in full.
+    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
   }
 
   private var groupPicker: some View {
@@ -218,7 +223,7 @@ private struct ContestDetailContent: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(RoundedRectangle(cornerRadius: BoldTheme.Radius.card, style: .continuous).fill(BoldTheme.Colors.card))
       ForEach(picked) { g in
-        ContestGameRow(game: g, state: vm.rowState(g), busy: vm.busyGame == g.id,
+        ContestGameRow(game: g, state: vm.rowState(g), busy: vm.busyGame == g.id, showDate: true,
                        onPick: { _ in }, onRemove: { Task { await vm.remove(g) } })
       }
     }
@@ -248,8 +253,8 @@ private struct ContestDetailContent: View {
           Text("#").frame(width: 34, alignment: .leading)
           Text("Player")
           Spacer()
-          Text("W–L").frame(width: 52, alignment: .trailing)
-          Text("Pts").frame(width: 52, alignment: .trailing)
+          Text("W–L").lineLimit(1).fixedSize().frame(minWidth: 52, alignment: .trailing)
+          Text("Pts").lineLimit(1).fixedSize().frame(minWidth: 52, alignment: .trailing)
         }
         .font(BoldTheme.Fonts.body(12, weight: .semibold))
         .foregroundColor(BoldTheme.Colors.textDim)
@@ -262,6 +267,8 @@ private struct ContestDetailContent: View {
       }
       .background(RoundedRectangle(cornerRadius: BoldTheme.Radius.card, style: .continuous).fill(BoldTheme.Colors.card))
       .clipShape(RoundedRectangle(cornerRadius: BoldTheme.Radius.card, style: .continuous))
+      // Four columns: past AX2 on an SE the W-L column wrapped.
+      .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
   }
 
@@ -287,10 +294,12 @@ private struct ContestDetailContent: View {
         Spacer(minLength: 4)
         Text("\(r.wins)–\(r.losses)")
           .font(BoldTheme.Fonts.mono(13)).foregroundColor(BoldTheme.Colors.textDim)
-          .frame(width: 52, alignment: .trailing)
+          .lineLimit(1).fixedSize()
+          .frame(minWidth: 52, alignment: .trailing)
         Text(ContestLogic.fmtLine(r.points))
           .font(BoldTheme.Fonts.mono(14, weight: .semibold)).foregroundColor(BoldTheme.Colors.text)
-          .frame(width: 52, alignment: .trailing)
+          .lineLimit(1).fixedSize()
+          .frame(minWidth: 52, alignment: .trailing)
       }
       .padding(.horizontal, 14).padding(.vertical, 12)
       .frame(minHeight: 44)
@@ -317,6 +326,8 @@ struct ContestGameRow: View {
   let game: ContestGame
   let state: ContestLogic.RowState
   let busy: Bool
+  /// Rows outside the day-grouped Picks list (My picks) show the date too.
+  var showDate = false
   let onPick: (UUID) -> Void
   let onRemove: () -> Void
 
@@ -372,10 +383,16 @@ struct ContestGameRow: View {
     }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("contest-game-\(game.awayLabel)-\(game.homeLabel)")
+    // Grows with Dynamic Type up to AX3; past that a single row no longer
+    // fit on an SE screen.
+    .dynamicTypeSize(...DynamicTypeSize.accessibility3)
   }
 
   private var header: String {
-    let time = game.start_time.map { $0.formatted(date: .omitted, time: .shortened) } ?? "Time TBA"
+    let time = game.start_time.map {
+      showDate ? $0.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute())
+               : $0.formatted(date: .omitted, time: .shortened)
+    } ?? "Time TBA"
     if let n = game.notes, !n.isEmpty { return "\(n) · \(time)" }
     return time
   }
@@ -413,7 +430,9 @@ struct ContestGameRow: View {
         Circle().fill(BoldTheme.Colors.track)
       }
       .frame(width: 26, height: 26)
-      Text(label).font(BoldTheme.TypeRole.label(10)).foregroundColor(BoldTheme.Colors.textDim).frame(width: 30, alignment: .leading)
+      Text(label).font(BoldTheme.TypeRole.label(10)).foregroundColor(BoldTheme.Colors.textDim)
+        .lineLimit(1).fixedSize()
+        .frame(minWidth: 30, alignment: .leading)
       Text(name)
         .font(BoldTheme.Fonts.body(15, weight: strong ? .bold : .medium))
         .foregroundColor(BoldTheme.Colors.text)
