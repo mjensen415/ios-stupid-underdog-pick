@@ -8,6 +8,23 @@ struct RootView: View {
   @Environment(\.scenePhase) private var scenePhase
   @State private var showOnboarding = false
   @State private var lastUpdateCheck: Date?
+  /// Open postseason contests, for PostseasonBanner (web-only contests).
+  @State private var openContestIds: [String] = []
+  @State private var showPostseasonBanner = false
+  @State private var lastContestCheck: Date?
+
+  /// Any open postseason contest the user hasn't dismissed -> banner.
+  /// Launch + foreground, at most every 15 minutes.
+  private func checkPostseasonContests(force: Bool = false) async {
+    guard let client = appState.client else { return }
+    if !force, let last = lastContestCheck, Date().timeIntervalSince(last) < 15 * 60 { return }
+    lastContestCheck = Date()
+    let ids = await PostseasonContestService(client: client).openContestIds()
+    openContestIds = ids
+    withAnimation(.easeOut(duration: 0.2)) {
+      showPostseasonBanner = PostseasonBannerStore.shouldShow(openIds: ids)
+    }
+  }
 
   /// App Store + app_version_config check. Runs on launch and again when
   /// the app returns to the foreground (people leave it open for days),
@@ -52,26 +69,56 @@ struct RootView: View {
     appState.pendingGroupJoinToken = token
   }
 
-  var body: some View {
-    Group {
-      if !appState.authChecked {
-        // Same look as the app's "Starting…" screen -- holds until the saved
-        // session restore finishes instead of flashing AuthView.
-        ZStack {
-          BoldTheme.Colors.bgPage.ignoresSafeArea()
-          ProgressView().tint(BoldTheme.Colors.text)
+  /// Update + postseason banners, stacked above the app (see body).
+  @ViewBuilder private var topBanners: some View {
+    let showUpdate = appState.updateAvailable != nil
+    let showPostseason = showPostseasonBanner && appState.authChecked
+    if showUpdate || showPostseason {
+      VStack(spacing: 8) {
+        if let config = appState.updateAvailable {
+          UpdateBanner(config: config) { appState.updateAvailable = nil }
         }
-      } else if appState.session == nil {
-        AuthView()
-      } else {
-        MainTabView()
+        if showPostseason {
+          PostseasonBanner(
+            onOpen: { UIApplication.shared.open(PostseasonBanner.webURL) },
+            onDismiss: {
+              PostseasonBannerStore.dismiss(openIds: openContestIds)
+              withAnimation(.easeOut(duration: 0.2)) { showPostseasonBanner = false }
+            }
+          )
+        }
       }
+      .padding(.vertical, 8)
+      .frame(maxWidth: .infinity)
+      .background(BoldTheme.Colors.bgPage, ignoresSafeAreaEdges: .top)
+      .transition(.move(edge: .top).combined(with: .opacity))
     }
-    .overlay(alignment: .top) {
-      if let config = appState.updateAvailable {
-        UpdateBanner(config: config) { appState.updateAvailable = nil }
-          .padding(.top, 8)
+  }
+
+  var body: some View {
+    // Banners sit IN the layout, stacked above the app, not over it: the
+    // screen below starts under the banner's real height, so nothing (e.g.
+    // Home's "Picks lock in" line) is covered at any text size. 1.3.7 (20)
+    // floated them in an .overlay and covered Home. A .safeAreaInset isn't
+    // enough: TabView doesn't pass a parent's inset down to its tabs, so
+    // Home's scroll content still started under the banner.
+    VStack(spacing: 0) {
+      topBanners
+      Group {
+        if !appState.authChecked {
+          // Same look as the app's "Starting…" screen -- holds until the saved
+          // session restore finishes instead of flashing AuthView.
+          ZStack {
+            BoldTheme.Colors.bgPage.ignoresSafeArea()
+            ProgressView().tint(BoldTheme.Colors.text)
+          }
+        } else if appState.session == nil {
+          AuthView()
+        } else {
+          MainTabView()
+        }
       }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .fullScreenCover(isPresented: Binding(
       get: { appState.pendingGroupJoinToken != nil },
@@ -125,9 +172,12 @@ struct RootView: View {
     // latest_version if it's ahead of this build and the user hasn't
     // already dismissed that specific version.
     .task { await checkForUpdate(force: true) }
+    // client is nil until launch setup finishes; re-run when it appears.
+    .task(id: appState.client == nil) { await checkPostseasonContests(force: true) }
     .onChange(of: scenePhase) { _, phase in
       guard phase == .active else { return }
       Task { await checkForUpdate() }
+      Task { await checkPostseasonContests() }
       // Cached for 5 minutes, so this only refetches when actually stale.
       if let client = appState.client {
         Task {

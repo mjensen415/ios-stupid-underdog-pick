@@ -500,9 +500,18 @@ struct HomeView: View {
   /// The contest Home leads with (the yellow block): CFB if you play it,
   /// else Pro Ball Underdog. Nil = no Underdog contest yet.
   private var primarySport: String? {
+    // CFB's regular season over (M11 flag) and Pro Ball still going: lead
+    // with Pro Ball, same as web Home.
+    if underdogCfbActive && cfbSeasonOver && underdogProBallActive && !nflSeasonOver { return "nfl" }
     if underdogCfbActive { return "cfb" }
     if underdogProBallActive { return "nfl" }
     return nil
+  }
+
+  private var cfbSeasonOver: Bool { viewModel.cfbContext?.regularSeasonOver ?? false }
+  private var nflSeasonOver: Bool { viewModel.nflContext?.regularSeasonOver ?? false }
+  private var primarySeasonOver: Bool {
+    primarySport == "cfb" ? cfbSeasonOver : primarySport == "nfl" ? nflSeasonOver : false
   }
 
   /// Next kickoff you can still pick for the lead contest.
@@ -511,6 +520,7 @@ struct HomeView: View {
   }
 
   private var countdownLine: Text? {
+    if primarySeasonOver { return Text("The regular season is over") }
     guard let k = primaryKickoff else {
       // Kickoff unknown (game row missing or lines not posted): never claim
       // a lock time, just the rule -- while the week still has games.
@@ -606,7 +616,15 @@ struct HomeView: View {
 
       if hasAnyContest {
         // This week's pick: the one solid-yellow block on the screen (#19).
-        if let primarySport {
+        if let primarySport, primarySeasonOver {
+          // Regular season over: no weekly pick card (the final week's card
+          // would read "No pick this week" forever). Point to the web, where
+          // postseason contests are.
+          SeasonOverBlock(sport: primarySport == "cfb" ? "CFB" : "Pro Ball", finalWeek: primarySport == "cfb" ? viewModel.cfbContext?.week : viewModel.nflContext?.week) {
+            UIApplication.shared.open(PostseasonBanner.webURL.appendingPathComponent("contests"))
+          }
+          .padding(.top, BoldTheme.Space.s4)
+        } else if let primarySport {
           let isCfb = primarySport == "cfb"
           PickBlock(
             sport: isCfb ? "CFB" : "Pro Ball",
@@ -977,6 +995,36 @@ struct PickBlock: View {
     .padding(BoldTheme.Space.cardPad)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(RoundedRectangle(cornerRadius: BoldTheme.Radius.card, style: .continuous).fill(BoldTheme.Colors.gold))
+  }
+}
+
+/// Replaces the yellow pick block once the regular season is over.
+struct SeasonOverBlock: View {
+  let sport: String
+  let finalWeek: Int?
+  let action: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: BoldTheme.Space.s3) {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(verbatim: "\(sport) · underdog pick")
+          .font(BoldTheme.Fonts.body(13, weight: .semibold))
+          .foregroundColor(BoldTheme.Colors.textDim)
+        Text("The regular season is over")
+          .font(BoldTheme.Fonts.body(22, weight: .bold))
+          .foregroundColor(BoldTheme.Colors.text)
+        Text(verbatim: "\(finalWeek.map { "Week \(formatWeekLabel($0)) was the last week. " } ?? "")Season standings are final. Postseason contests are on the web.")
+          .font(BoldTheme.Fonts.body(14))
+          .foregroundColor(BoldTheme.Colors.textDim)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      Button("Postseason contests", action: action)
+        .buttonStyle(SupInkButtonStyle())
+        .accessibilityHint("Opens stupidunderdogpick.com in Safari")
+    }
+    .padding(BoldTheme.Space.cardPad)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(RoundedRectangle(cornerRadius: BoldTheme.Radius.card, style: .continuous).fill(BoldTheme.Colors.card))
   }
 }
 
