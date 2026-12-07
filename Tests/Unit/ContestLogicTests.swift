@@ -216,10 +216,11 @@ final class ContestLogicTests: XCTestCase {
     XCTAssertEqual(hub.recentlyClosed.map(\.id), ["cfb-2026-championship_week"], "last season's contests aren't 'recent'")
   }
 
-  func testHubLeavesOutTheBracketAndUnknownKinds() {
+  func testHubShowsTheBracketButLeavesOutUnknownKinds() {
+    // The bracket is native since 1.3.9; unknown kinds still get no card and no web link.
     let hub = ContestLogic.hub([contest(kind: "bracket"), contest(kind: "something_new"), contest(kind: "championship_week")],
                                now: date("2026-12-05T12:00:00Z"), calendar: utc)
-    XCTAssertEqual(hub.open.map(\.kind), ["championship_week"])
+    XCTAssertEqual(hub.open.map(\.kind), ["bracket", "championship_week"])
   }
 
   func testDateRangeAcrossNewYear() {

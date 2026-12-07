@@ -294,6 +294,12 @@ struct HomeView: View {
   /// Postseason (1.3.8): native contests, no web hand-off.
   @State private var showContests = false
   @State private var openContests: [Contest] = []
+  /// Open CFP bracket the user hasn't finished (no saved bracket, or fewer
+  /// than 11 picks / no tiebreaker), with how many picks are in.
+  @State private var bracketToFill: (contest: Contest, picked: Int)?
+  /// Contest pushed from a deep link (sup://contests/{id}).
+  @State private var pushContestId: String?
+  @State private var pushContestWebURL: URL?
 
   // groups-create-invite is admin-only server-side (assertIsGroupAdmin) --
   // only owner/admin rows can actually generate a link.
@@ -414,6 +420,11 @@ struct HomeView: View {
       .navigationDestination(isPresented: $showContests) {
         ContestsHubView()
       }
+      .navigationDestination(item: $pushContestId) { id in
+        ContestRouteView(contestId: id, webURL: pushContestWebURL)
+      }
+      .onAppear { consumeContestLink() }
+      .onChange(of: appState.requestedContestId) { _, _ in consumeContestLink() }
       .task { await loadOpenContests() }
       .sheet(isPresented: $showCreateGroup) {
         CreateGroupView {
@@ -599,8 +610,13 @@ struct HomeView: View {
     if !openContests.isEmpty {
       sectionHeader("Postseason", link: "All", action: { showContests = true })
       VStack(spacing: BoldTheme.Space.cardGap) {
+        if let b = bracketToFill {
+          NavigationLink { BracketScreen(contest: b.contest) } label: { FillBracketCard(contest: b.contest, picked: b.picked) }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("home-fill-bracket")
+        }
         ForEach(openContests) { c in
-          NavigationLink { ContestDetailView(contest: c) } label: { ContestSummaryRow(contest: c) }
+          NavigationLink { ContestDestination(contest: c) } label: { ContestSummaryRow(contest: c) }
             .buttonStyle(.plain)
             .accessibilityIdentifier("home-contest-\(c.id)")
         }
@@ -611,6 +627,27 @@ struct HomeView: View {
   private func loadOpenContests() async {
     guard let client, let all = try? await ContestsService(client: client).contests() else { return }
     openContests = ContestLogic.hub(all).open
+    await loadBracketToFill(client: client)
+  }
+
+  private func loadBracketToFill(client: SupabaseClient) async {
+    guard let b = openContests.first(where: \.isBracket), (b.bracketLockAt ?? .distantFuture) > Date() else {
+      bracketToFill = nil
+      return
+    }
+    // If get_my_bracket fails, still nudge: better than hiding the bracket.
+    let mine = try? await BracketService(client: client).mine(contestId: b.id)
+    let picks = mine?.pickMap ?? [:]
+    bracketToFill = BracketLogic.isComplete(picks, tiebreak: mine?.tiebreak_points) ? nil : (b, BracketLogic.pickCount(picks))
+  }
+
+  /// Deep link: show Home and push the contest.
+  private func consumeContestLink() {
+    guard let id = appState.requestedContestId else { return }
+    appState.requestedContestId = nil
+    pushContestWebURL = appState.requestedContestWebURL
+    appState.requestedContestWebURL = nil
+    pushContestId = id
   }
 
   private func sectionHeader(_ title: String, link: String? = nil, action: (() -> Void)? = nil) -> some View {

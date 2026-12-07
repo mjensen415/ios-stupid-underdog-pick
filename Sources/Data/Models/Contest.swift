@@ -24,11 +24,14 @@ struct Contest: Decodable, Identifiable, Equatable {
 
   var isOpen: Bool { status == "open" }
 
-  /// Kinds the app plays natively. The CFP bracket ("bracket") isn't native
-  /// yet and is left out of the app entirely: no web hand-off without the
-  /// owner's sign-off.
-  static let nativeKinds: Set<String> = ["championship_week", "bowl_season"]
+  /// Kinds the app plays natively (the CFP bracket since 1.3.9).
+  /// Anything else is left out of the app entirely: no web hand-off without
+  /// the owner's sign-off.
+  static let nativeKinds: Set<String> = ["championship_week", "bowl_season", "bracket"]
   var isNative: Bool { Self.nativeKinds.contains(kind) }
+  var isBracket: Bool { kind == "bracket" }
+  /// For a bracket, get_contests sends the lock time as first_kickoff.
+  var bracketLockAt: Date? { isBracket ? first_kickoff : nil }
 }
 
 struct ContestPick: Decodable, Equatable {

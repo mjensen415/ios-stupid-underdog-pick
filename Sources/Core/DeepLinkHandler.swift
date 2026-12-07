@@ -1,5 +1,6 @@
 import Foundation
 import Supabase
+import UIKit
 
 // Single entry point for every incoming URL: the sup://underdog custom
 // scheme (magic-link/OAuth callback) and https universal links (group
@@ -23,6 +24,19 @@ struct DeepLinkHandler {
 
     if let token = Self.groupJoinToken(from: url) {
       appState.pendingGroupJoinToken = token
+      return
+    }
+
+    if let contestId = Self.contestId(from: url) {
+      appState.requestedContestWebURL = Self.isWeb(url) ? Self.safariURL(url) : nil
+      appState.requestedContestId = contestId
+      appState.requestedTab = 0
+      return
+    }
+
+    // A website link the app doesn't handle: open it in Safari.
+    if Self.isWeb(url) {
+      if let safari = Self.safariURL(url) { await UIApplication.shared.open(safari) }
       return
     }
 
@@ -56,6 +70,35 @@ struct DeepLinkHandler {
           !token.isEmpty
     else { return nil }
     return token
+  }
+}
+
+extension DeepLinkHandler {
+  /// A contest link: sup://contests/{id}, sup://underdog/contests/{id}, or
+  /// https://stupidunderdogpick.com/contests/{id} (the last one only reaches
+  /// the app once the site's apple-app-site-association lists /contests/*).
+  /// Ids are slugs like "cfb-2026-cfp-bracket".
+  static func isWeb(_ url: URL) -> Bool { url.scheme == "https" || url.scheme == "http" }
+
+  /// The same website link with web=1 added. The site's
+  /// apple-app-site-association excludes ?web=1, so iOS opens this in Safari
+  /// instead of handing it back to the app.
+  static func safariURL(_ url: URL) -> URL? {
+    guard var c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+    var items = (c.queryItems ?? []).filter { $0.name != "web" }
+    items.append(URLQueryItem(name: "web", value: "1"))
+    c.queryItems = items
+    return c.url
+  }
+
+  static func contestId(from url: URL) -> String? {
+    var parts = url.pathComponents.filter { $0 != "/" }
+    // In sup://contests/x, "contests" is the host, not a path component.
+    if url.scheme != "http" && url.scheme != "https", let host = url.host { parts.insert(host, at: 0) }
+    guard let i = parts.firstIndex(of: "contests"), let id = parts[safe: i + 1],
+          id.range(of: #"^[a-z0-9][a-z0-9-]{0,63}$"#, options: .regularExpression) != nil
+    else { return nil }
+    return id
   }
 }
 
