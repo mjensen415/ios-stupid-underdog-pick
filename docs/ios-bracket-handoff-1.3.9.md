@@ -115,4 +115,7 @@ Done on Dec 6, with Matt's go:
 
 1. **Demo account.** The App Review notes point to the existing review account in App Store Connect. Is it still valid? I didn't create or change any account.
 2. **AASA timing.** Merge PR 103 right after 1.3.9 is approved, or wait a week or two? People still on 1.3.8 get a silent no-op from website bracket links.
-3. **Shipped commit.** I assumed 1.3.8 (23) was archived from `889319b`, the head of PR 8. If it came from somewhere else, tell me and I'll rebase.
+Settled: **1.3.8 (23) shipped from `889319b`** (confirmed by Matt, Dec 7). The evidence:
+- The Dec 3 13:38 archive (1.3.8, build 23) was built from the `ios-sup-postseason` worktree, according to its dSYM.
+- That worktree was on `889319b`, checked out at 13:36.
+- No commits were made between 10:15 and the archive.
