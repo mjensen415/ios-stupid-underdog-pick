@@ -39,8 +39,8 @@ targets:
       path: Sources/Info.plist
       properties:
         CFBundleDisplayName: Stupid Underdog Pick
-        CFBundleShortVersionString: "1.3.9"
-        CFBundleVersion: "25"
+        CFBundleShortVersionString: "1.3.10"
+        CFBundleVersion: "26"
         CFBundleIconName: AppIcon
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

@@ -220,7 +220,12 @@ struct CfbAfterSeasonBoards: View {
         .refreshable { await reload() }
         .task { await reload() }
       } else {
-        SeasonLeaderboardView(sport: "cfb", groupSlug: groupSlug)
+        // Finished seasons (1.3.10 archive): pick one to open it.
+        ScrollView {
+          PastSeasonsList(sport: "cfb")
+            .padding(.horizontal)
+            .padding(.vertical, BoldTheme.Space.s3)
+        }
       }
     }
   }
