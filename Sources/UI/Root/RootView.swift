@@ -52,26 +52,43 @@ struct RootView: View {
     appState.pendingGroupJoinToken = token
   }
 
-  var body: some View {
-    Group {
-      if !appState.authChecked {
-        // Same look as the app's "Starting…" screen -- holds until the saved
-        // session restore finishes instead of flashing AuthView.
-        ZStack {
-          BoldTheme.Colors.bgPage.ignoresSafeArea()
-          ProgressView().tint(BoldTheme.Colors.text)
-        }
-      } else if appState.session == nil {
-        AuthView()
-      } else {
-        MainTabView()
-      }
+  /// Update banner, stacked above the app (see body). The 1.3.7 postseason
+  /// "make your picks on the web" banner is gone: contests are native in
+  /// 1.3.8, and nothing sends people to the web without the owner's sign-off.
+  @ViewBuilder private var topBanners: some View {
+    if let config = appState.updateAvailable {
+      UpdateBanner(config: config) { appState.updateAvailable = nil }
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(BoldTheme.Colors.bgPage, ignoresSafeAreaEdges: .top)
+        .transition(.move(edge: .top).combined(with: .opacity))
     }
-    .overlay(alignment: .top) {
-      if let config = appState.updateAvailable {
-        UpdateBanner(config: config) { appState.updateAvailable = nil }
-          .padding(.top, 8)
+  }
+
+  var body: some View {
+    // Banners sit IN the layout, stacked above the app, not over it: the
+    // screen below starts under the banner's real height, so nothing (e.g.
+    // Home's "Picks lock in" line) is covered at any text size. 1.3.7 (20)
+    // floated them in an .overlay and covered Home. A .safeAreaInset isn't
+    // enough: TabView doesn't pass a parent's inset down to its tabs, so
+    // Home's scroll content still started under the banner.
+    VStack(spacing: 0) {
+      topBanners
+      Group {
+        if !appState.authChecked {
+          // Same look as the app's "Starting…" screen -- holds until the saved
+          // session restore finishes instead of flashing AuthView.
+          ZStack {
+            BoldTheme.Colors.bgPage.ignoresSafeArea()
+            ProgressView().tint(BoldTheme.Colors.text)
+          }
+        } else if appState.session == nil {
+          AuthView()
+        } else {
+          MainTabView()
+        }
       }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .fullScreenCover(isPresented: Binding(
       get: { appState.pendingGroupJoinToken != nil },
