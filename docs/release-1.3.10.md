@@ -1,6 +1,6 @@
 # 1.3.10 (26) release notes: Past seasons
 
-1.3.10 adds a read-only archive of finished seasons. It's stacked on the 1.3.9 (25) branch (`feat/1.3.9-home-postseason`), so merge that PR first.
+1.3.10 adds a read-only archive of finished seasons. It's built on 1.3.9 (25), now on main.
 
 ## What's in it
 
