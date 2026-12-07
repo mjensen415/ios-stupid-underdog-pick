@@ -222,6 +222,8 @@ struct MyPicksView: View {
   @Environment(\.supabaseClient) private var client
   @EnvironmentObject private var appState: AppState
   @StateObject private var viewModel = MyPicksViewModel()
+  /// CFB after its regular season: postseason entries, not weeks (1.3.9).
+  @StateObject private var postseason = PostseasonStore()
   @State private var selectedSeason: Int?
 
   private var section: MyPicksSection {
@@ -250,6 +252,11 @@ struct MyPicksView: View {
   }
 
   private var season: Int? { selectedSeason ?? context?.season ?? availableSeasons.first }
+  /// CFB's current season once its regular season is over: no week card or
+  /// weekly history here; the regular season moves to Past seasons (1.3.10).
+  private var cfbPostseasonOnly: Bool {
+    section == .cfb && (viewModel.cfbContext?.regularSeasonOver ?? false) && season == viewModel.cfbContext?.season
+  }
 
   private var sportEntries: [UnderdogWeekEntry] {
     viewModel.underdog.filter { $0.game.sport == sport && $0.pick.season == season }
@@ -292,6 +299,9 @@ struct MyPicksView: View {
                 .padding(.top, 60)
             } else if section == .pickems {
               pickemsSection
+            } else if cfbPostseasonOnly {
+              CfbPostseasonContent(store: postseason)
+                .task { await loadPostseason() }
             } else {
               underdogSection
             }
@@ -300,7 +310,10 @@ struct MyPicksView: View {
           .padding(.top, BoldTheme.Space.s2)
           .padding(.bottom, BoldTheme.Space.s6)
         }
-        .refreshable { await viewModel.load() }
+        .refreshable {
+          await viewModel.load()
+          if cfbPostseasonOnly { await loadPostseason() }
+        }
       }
       .navigationBarHidden(true)
       // No nav bar here: page-coloured strip behind the status bar so
@@ -317,6 +330,11 @@ struct MyPicksView: View {
       }
     }
     .onChange(of: appState.currentGame) { _, _ in selectedSeason = nil }
+  }
+
+  private func loadPostseason() async {
+    guard let client else { return }
+    await postseason.load(client: client, userId: appState.session?.user.id)
   }
 
   private var header: some View {

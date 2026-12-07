@@ -86,6 +86,9 @@ struct ContestsHubView: View {
 /// One contest as a card: name, Open/Final, dates · games · picks.
 struct ContestSummaryRow: View {
   let contest: Contest
+  /// Home's progress line ("11/11 picked · Locks Fri Dec 18"); the hub uses its own.
+  var detailOverride: String? = nil
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     HStack(alignment: .center, spacing: BoldTheme.Space.s3) {
@@ -98,9 +101,16 @@ struct ContestSummaryRow: View {
           .font(BoldTheme.Fonts.body(13))
           .foregroundColor(BoldTheme.Colors.textDim)
           .fixedSize(horizontal: false, vertical: true)
+        // At accessibility sizes the pill goes under the text, or the
+        // name breaks mid-word beside it.
+        if typeSize.isAccessibilitySize {
+          SupPill(text: pillText, kind: acceptingPicks ? .action : .gray).padding(.top, 4)
+        }
       }
       Spacer(minLength: 8)
-      SupPill(text: pillText, kind: acceptingPicks ? .action : .gray)
+      if !typeSize.isAccessibilitySize {
+        SupPill(text: pillText, kind: acceptingPicks ? .action : .gray)
+      }
       Image(systemName: "chevron.right")
         .font(.system(size: 13, weight: .semibold))
         .foregroundColor(BoldTheme.Colors.textFaint)
@@ -127,6 +137,7 @@ struct ContestSummaryRow: View {
   private var pillText: String { acceptingPicks ? "Open" : contest.isOpen ? "Locked" : "Final" }
 
   private var detail: String {
+    if let detailOverride { return detailOverride }
     if contest.isBracket {
       // "Locks Fri Dec 18 · 11 picks", "Locked · 11 picks" after the first kickoff.
       let lock = contest.bracketLockAt.map { $0 > Date() ? BracketLogic.lockShort($0) : "Locked" } ?? "Lock time coming soon"

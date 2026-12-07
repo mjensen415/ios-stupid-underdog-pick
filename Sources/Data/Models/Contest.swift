@@ -241,3 +241,91 @@ enum ContestLogic {
     n.rounded() == n ? String(Int(n)) : String(format: "%.1f", n)
   }
 }
+
+// MARK: - Home's Postseason section (1.3.9, pure, unit-tested)
+
+/// One entry per contest on Home, never two: a dark "fill" card until your
+/// picks are in, then a plain progress row. Championship Week is left off
+/// Home (the CFB regular season is over); it stays in the contests hub.
+enum HomePostseason {
+  /// My progress in one contest. points/rank/of come from the leaderboard
+  /// once games have started; nil before that or if it didn't load.
+  struct Progress: Equatable {
+    var picked: Int
+    var total: Int
+    /// Bracket: all 11 picks and the tiebreaker saved. Others: picked >= total.
+    var complete: Bool
+    var points: Double? = nil
+    var rank: Int? = nil
+    var of: Int? = nil
+  }
+
+  enum Item: Equatable, Identifiable {
+    case fill(Contest, title: String, detail: String, started: Bool)
+    case row(Contest, detail: String)
+    var contest: Contest {
+      switch self { case .fill(let c, _, _, _), .row(let c, _): return c }
+    }
+    var id: String { contest.id }
+  }
+
+  /// Bracket first, then Bowl Games, then anything else open. Championship
+  /// Week never shows on Home.
+  static func ordered(_ open: [Contest]) -> [Contest] {
+    func rank(_ c: Contest) -> Int { c.isBracket ? 0 : c.kind == "bowl_season" ? 1 : 2 }
+    return open.filter { $0.kind != "championship_week" }
+      .enumerated()
+      .sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
+      .map(\.element)
+  }
+
+  static func items(_ open: [Contest], progress: [String: Progress], now: Date = Date(),
+                    timeZone: TimeZone = .current) -> [Item] {
+    ordered(open).map { item($0, progress: progress[$0.id], now: now, timeZone: timeZone) }
+  }
+
+  static func item(_ c: Contest, progress p: Progress?, now: Date = Date(), timeZone: TimeZone = .current) -> Item {
+    if c.isBracket {
+      let total = BracketLogic.slotCount
+      let picked = p?.picked ?? 0
+      guard let lock = c.bracketLockAt, lock <= now else {
+        // Before the lock. A failed fetch (p == nil) still nudges.
+        let lockText = c.bracketLockAt.map { BracketLogic.lockShort($0, timeZone: timeZone) }
+        if let p, p.complete {
+          return .row(c, detail: join(["\(total)/\(total) picked", lockText]))
+        }
+        let progress = picked == 0 ? "\(total) picks" : "\(picked) of \(total) picked"
+        return .fill(c, title: "Fill out your CFP bracket", detail: join([progress, lockText]), started: picked > 0)
+      }
+      // Locked: points and rank, or how far you got.
+      if let standing = standing(p) { return .row(c, detail: standing) }
+      if let p, p.picked > 0 { return .row(c, detail: "\(p.picked)/\(total) picked · Locked") }
+      return .row(c, detail: "Locked")
+    }
+
+    let total = p?.total ?? c.default_picks_per_user
+    let picked = p?.picked ?? 0
+    let dates = ContestLogic.dateRange(c.first_kickoff, c.last_kickoff, timeZone: timeZone)
+    let pickingOver = c.last_kickoff.map { $0 <= now } ?? false
+    if c.isOpen && !pickingOver && !(p?.complete ?? false) {
+      let noun = c.kind == "bowl_season" ? "bowl picks" : total == 1 ? "pick" : "picks"
+      let title = total == 1 && c.kind == "bowl_season" ? "Make your bowl pick" : "Make your \(total) \(noun)"
+      let progress = picked == 0 ? nil : "\(picked) of \(total) picked"
+      return .fill(c, title: title, detail: join([progress, dates]), started: picked > 0)
+    }
+    let started = c.first_kickoff.map { $0 <= now } ?? false
+    if started, let standing = standing(p) {
+      return .row(c, detail: "\(picked)/\(total) picked · \(standing)")
+    }
+    return .row(c, detail: "\(picked)/\(total) picked · \(dates)")
+  }
+
+  /// "12 pts · #3 of 40". Nil without a rank.
+  static func standing(_ p: Progress?) -> String? {
+    guard let p, let rank = p.rank, let points = p.points else { return nil }
+    let pts = "\(ContestLogic.fmtLine(points)) \(points == 1 ? "pt" : "pts")"
+    return p.of.map { "\(pts) · #\(rank) of \($0)" } ?? "\(pts) · #\(rank)"
+  }
+
+  private static func join(_ parts: [String?]) -> String { parts.compactMap { $0 }.joined(separator: " · ") }
+}

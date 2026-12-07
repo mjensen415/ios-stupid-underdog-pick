@@ -114,6 +114,7 @@ struct GlobalGroupsRow: View {
 struct GlobalBoardView: View {
   let game: CurrentGame
   @Environment(\.supabaseClient) private var client
+  @EnvironmentObject private var appState: AppState
   @State private var selection = 0 // 0 weekly, 1 season
   @State private var pickemsSeason: Int?
   @State private var pickemsWeek: Int?
@@ -140,6 +141,9 @@ struct GlobalBoardView: View {
             .padding(.horizontal)
         }
         .task { await loadPickemsContext() }
+      } else if game == .cfb && appState.cfbRegularSeasonOver == true {
+        // CFB after its regular season: postseason boards, no weekly board.
+        CfbAfterSeasonBoards(groupSlug: nil)
       } else {
         Picker("Mode", selection: $selection) {
           Text("Weekly").tag(0)
@@ -158,6 +162,7 @@ struct GlobalBoardView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .background(BoldTheme.Colors.bgPage.ignoresSafeArea())
     .navigationTitle(GlobalGroups.title)
+    .task { if appState.cfbRegularSeasonOver == nil { await appState.loadCfbSeasonFlag() } }
     .navigationBarTitleDisplayMode(.inline)
     .toolbar(.visible, for: .navigationBar)
     .toolbarBackground(BoldTheme.Colors.bgPage, for: .navigationBar)

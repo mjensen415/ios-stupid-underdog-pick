@@ -38,6 +38,10 @@ final class GroupDetailViewModel: ObservableObject {
   @Published var invites: [GroupInvite] = []
   @Published var season = 2025
   @Published var week = 1
+  /// CFB's regular season is over (M11): CFB boards show final season
+  /// standings only, never a week (1.3.9).
+  @Published var cfbSeasonOver = false
+  var cfbWeeksHidden: Bool { cfbSeasonOver && effectiveLeaderboardSport != .nfl }
   @Published var availableWeeks: [Int] = []
   @Published var toastMessage: String?
   // NFL season/week + this week's last game, only fetched for groups that
@@ -77,6 +81,7 @@ final class GroupDetailViewModel: ObservableObject {
       if let ctx = try? await ContextService(client: client).getCurrentContext() {
         season = ctx.season
         week = ctx.week
+        cfbSeasonOver = ctx.regularSeasonOver
       }
 
       // Mirror web's GroupDetail.tsx: try to find in my memberships first
@@ -104,7 +109,7 @@ final class GroupDetailViewModel: ObservableObject {
         await loadMembers()
         if group.game_type != .pickems {
           await loadAvailableWeeks()
-          await loadLeaderboard(scope: .week)
+          await loadLeaderboard(scope: cfbWeeksHidden ? .season : .week)
         }
         if group.game_type != .underdog { await loadPickemsContext() }
       }
@@ -238,6 +243,7 @@ struct GroupDetailView: View {
   @StateObject private var viewModel: GroupDetailViewModel
   @State private var tab: DetailTab = .leaderboard
   @State private var leaderboardScope: LeaderboardScope = .week
+  private var effectiveScope: LeaderboardScope { viewModel.cfbWeeksHidden ? .season : leaderboardScope }
   @State private var showLeaveConfirm = false
   @State private var showDeleteConfirm = false
   @Environment(\.dismiss) private var dismiss
@@ -394,22 +400,30 @@ struct GroupDetailView: View {
           .onChange(of: viewModel.leaderboardSport) { _, _ in
             Task {
               await viewModel.loadAvailableWeeks()
-              await viewModel.loadLeaderboard(scope: leaderboardScope)
+              await viewModel.loadLeaderboard(scope: effectiveScope)
             }
           }
       }
-      PillToggle(options: [(label: "This week", value: LeaderboardScope.week), (label: "Season", value: .season)], selection: $leaderboardScope)
-        .onChange(of: leaderboardScope) { _, newValue in
-          Task { await viewModel.loadLeaderboard(scope: newValue) }
-        }
-      if leaderboardScope == .week && viewModel.availableWeeks.count > 1 {
+      if viewModel.cfbWeeksHidden {
+        // CFB after its regular season: final standings, no week board.
+        Text("Final standings")
+          .font(BoldTheme.Fonts.body(14, weight: .semibold))
+          .foregroundColor(BoldTheme.Colors.textDim)
+          .accessibilityIdentifier("group-final-standings")
+      } else {
+        PillToggle(options: [(label: "This week", value: LeaderboardScope.week), (label: "Season", value: .season)], selection: $leaderboardScope)
+          .onChange(of: leaderboardScope) { _, newValue in
+            Task { await viewModel.loadLeaderboard(scope: newValue) }
+          }
+      }
+      if effectiveScope == .week && viewModel.availableWeeks.count > 1 {
         // Shared week pills: scrolls the selected week into view.
         WeekPills(weeks: viewModel.availableWeeks, selected: $viewModel.week)
-        .onChange(of: viewModel.week) { Task { await viewModel.loadLeaderboard(scope: leaderboardScope) } }
+        .onChange(of: viewModel.week) { Task { await viewModel.loadLeaderboard(scope: effectiveScope) } }
       }
 
       if viewModel.leaderboard.isEmpty {
-        Text("No results for this week yet.").font(BoldTheme.Fonts.body(14)).foregroundColor(BoldTheme.Colors.textDim).padding(.vertical, 16)
+        Text(effectiveScope == .week ? "No results for this week yet." : "No results yet.").font(BoldTheme.Fonts.body(14)).foregroundColor(BoldTheme.Colors.textDim).padding(.vertical, 16)
       } else {
         BoldTheme.FlatCard {
           VStack(alignment: .leading, spacing: 0) {

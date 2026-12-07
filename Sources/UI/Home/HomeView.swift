@@ -293,11 +293,8 @@ struct HomeView: View {
   @State private var showProfile = false
   /// Postseason (1.3.8): native contests, no web hand-off.
   @State private var showContests = false
-  @State private var openContests: [Contest] = []
-  /// Open CFP bracket the user hasn't finished (no saved bracket, or fewer
-  /// than 11 picks / no tiebreaker), with how many picks are in.
-  @State private var bracketToFill: (contest: Contest, picked: Int)?
-  /// Contest pushed from a deep link (sup://contests/{id}).
+  /// Open contests and my progress in each, for Home's Postseason cards.
+  @StateObject private var postseason = PostseasonStore()
   @State private var pushContestId: String?
   @State private var pushContestWebURL: URL?
 
@@ -360,8 +357,9 @@ struct HomeView: View {
             // when nothing is live.
             LiveTickerStrip(topPadding: BoldTheme.Space.s3)
             if viewModel.hasLoaded {
-              contestsSection
+              // Postseason leads Home (1.3.9), above This week.
               postseasonSection
+              contestsSection
               if proStore.showEntry(flags: featureFlags) {
                 sectionHeader("Pro")
                 NavigationLink { ProView() } label: { ProEntryCard() }
@@ -397,6 +395,7 @@ struct HomeView: View {
           if let client, let userId = appState.session?.user.id {
             viewModel.configure(client: client)
             await viewModel.load(userId: userId, sport: sport.rawValue)
+            if let ctx = viewModel.cfbContext { appState.cfbRegularSeasonOver = ctx.regularSeasonOver }
           }
         }
       }
@@ -425,7 +424,9 @@ struct HomeView: View {
       }
       .onAppear { consumeContestLink() }
       .onChange(of: appState.requestedContestId) { _, _ in consumeContestLink() }
-      .task { await loadOpenContests() }
+      // onAppear, not .task: coming back from the bracket or a contest
+      // swaps the fill card for the progress row.
+      .onAppear { Task { await loadOpenContests() } }
       .sheet(isPresented: $showCreateGroup) {
         CreateGroupView {
           if let userId = appState.session?.user.id {
@@ -518,12 +519,11 @@ struct HomeView: View {
   }
 
   /// The contest Home leads with (the yellow block): CFB if you play it,
-  /// else Pro Ball Underdog. Nil = no Underdog contest yet.
+  /// else Pro Ball Underdog. Nil = no Underdog contest on Home.
+  /// Once CFB's regular season is over (M11 flag) it leaves Home entirely
+  /// (1.3.9): its postseason lives in the Postseason section.
   private var primarySport: String? {
-    // CFB's regular season over (M11 flag) and Pro Ball still going: lead
-    // with Pro Ball, same as web Home.
-    if underdogCfbActive && cfbSeasonOver && underdogProBallActive && !nflSeasonOver { return "nfl" }
-    if underdogCfbActive { return "cfb" }
+    if underdogCfbActive && !cfbSeasonOver { return "cfb" }
     if underdogProBallActive { return "nfl" }
     return nil
   }
@@ -605,40 +605,19 @@ struct HomeView: View {
     }
   }
 
-  /// Open postseason contests the app plays natively, one card each.
+  /// Open postseason contests, one entry each: bracket, Bowl Games, then
+  /// the rest. A dark card until your picks are in, then a progress row.
   @ViewBuilder private var postseasonSection: some View {
-    if !openContests.isEmpty {
+    let items = postseason.items
+    if !items.isEmpty {
       sectionHeader("Postseason", link: "All", action: { showContests = true })
-      VStack(spacing: BoldTheme.Space.cardGap) {
-        if let b = bracketToFill {
-          NavigationLink { BracketScreen(contest: b.contest) } label: { FillBracketCard(contest: b.contest, picked: b.picked) }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("home-fill-bracket")
-        }
-        ForEach(openContests) { c in
-          NavigationLink { ContestDestination(contest: c) } label: { ContestSummaryRow(contest: c) }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("home-contest-\(c.id)")
-        }
-      }
+      PostseasonEntriesList(items: items, idPrefix: "home")
     }
   }
 
   private func loadOpenContests() async {
-    guard let client, let all = try? await ContestsService(client: client).contests() else { return }
-    openContests = ContestLogic.hub(all).open
-    await loadBracketToFill(client: client)
-  }
-
-  private func loadBracketToFill(client: SupabaseClient) async {
-    guard let b = openContests.first(where: \.isBracket), (b.bracketLockAt ?? .distantFuture) > Date() else {
-      bracketToFill = nil
-      return
-    }
-    // If get_my_bracket fails, still nudge: better than hiding the bracket.
-    let mine = try? await BracketService(client: client).mine(contestId: b.id)
-    let picks = mine?.pickMap ?? [:]
-    bracketToFill = BracketLogic.isComplete(picks, tiebreak: mine?.tiebreak_points) ? nil : (b, BracketLogic.pickCount(picks))
+    guard let client else { return }
+    await postseason.load(client: client, userId: appState.session?.user.id)
   }
 
   /// Deep link: show Home and push the contest.
@@ -727,7 +706,7 @@ struct HomeView: View {
         // Every contest you're not in yet gets a one-tap way in -- a
         // Pro-Ball-only player still sees College Underdog here, etc.
         let joinable: [(key: String, kind: JoinContestRow.Kind, sport: String, blurb: String)] = [
-          underdogCfbActive ? nil : ("cfb_underdog", .underdog, "CFB", "One underdog a week. If they win outright, you win the points."),
+          (underdogCfbActive || cfbSeasonOver) ? nil : ("cfb_underdog", .underdog, "CFB", "One underdog a week. If they win outright, you win the points."),
           underdogProBallActive ? nil : ("proball_underdog", .underdog, "Pro Ball", "One underdog a week. If they win outright, you win the points."),
           pickemsActive ? nil : ("pickems", .pickems, "Pro Ball", "Pick every game's winner. 1 point each."),
         ].compactMap { $0 }
@@ -896,7 +875,8 @@ struct HomeView: View {
 
   private var recapSection: some View {
     Group {
-      if !viewModel.recap.isEmpty {
+      // Last week's CFB dogs are regular-season news: off Home once it's over.
+      if !viewModel.recap.isEmpty && !(sport == .cfb && cfbSeasonOver) {
         VStack(alignment: .leading, spacing: 0) {
           sectionHeader("Dogs that won last week")
           ListCard(rows: viewModel.recap.map { hit in

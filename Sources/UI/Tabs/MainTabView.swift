@@ -70,6 +70,14 @@ private struct GamesTab: View {
         .id(hp)
     } else if appState.currentGame == .pickems {
       PickemsView()
+    } else if appState.currentGame == .cfb && appState.cfbRegularSeasonOver == nil {
+      ProgressView().tint(BoldTheme.Colors.text)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(BoldTheme.Colors.bgPage.ignoresSafeArea())
+        .task { await appState.loadCfbSeasonFlag() }
+    } else if appState.currentGame == .cfb && appState.cfbRegularSeasonOver == true {
+      // Regular season over: CFB opens on the postseason, never a week.
+      CfbPostseasonGamesView()
     } else if let client {
       GamesView(viewModel: .init(client: client))
     } else {

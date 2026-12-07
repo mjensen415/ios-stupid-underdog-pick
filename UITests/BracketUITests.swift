@@ -176,6 +176,10 @@ final class BracketUITests: XCTestCase {
     let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "2026 CFP Bracket")).firstMatch
     XCTAssertTrue(card.waitForExistence(timeout: 25))
     XCTAssertFalse(element("home-fill-bracket").exists, "a complete bracket hides the Home nudge")
+    XCTAssertTrue(card.label.contains("11/11 picked"), card.label)
+    XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "2026 CFP Bracket")).count, 1,
+                   "one bracket entry on Home")
+    shot("06b-home-bracket-row")
     tapCard(card, until: element("bracket-lock-bar"))
     XCTAssertTrue(element("bracket-lock-bar").waitForExistence(timeout: 15))
     count(11)
@@ -241,6 +245,58 @@ final class BracketUITests: XCTestCase {
     XCTAssertTrue(isPicked("R1-5v12", seed: seed), "saved from the prompt")
     XCTAssertFalse(element("bracket-unsaved-note").exists, "the device copy was cleared on save")
     XCTAssertFalse(element("bracket-back").exists, "nothing unsaved, so the normal back button")
+  }
+
+  // MARK: Home (1.3.9)
+
+  /// Postseason leads Home, one entry per contest (bracket, then Bowl
+  /// Games), and no CFB regular-season cards once that season is over.
+  func testHomeLeadsWithPostseasonOneEntryEach() throws {
+    guard mode == "open" else { throw XCTSkip("needs mode=open") }
+    app.launch()
+    let fill = element("home-fill-bracket")
+    XCTAssertTrue(fill.waitForExistence(timeout: 25), "unfinished bracket: the dark card")
+    XCTAssertFalse(element("home-contest-cfb-2026-cfp-bracket").exists, "no second bracket entry")
+    XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "2026 CFP Bracket")).count, 0)
+
+    let bowlsFill = element("home-fill-cfb-2026-bowl-games"), bowlsRow = element("home-contest-cfb-2026-bowl-games")
+    XCTAssertTrue(bowlsFill.waitForExistence(timeout: 10) || bowlsRow.exists, "Bowl Games on Home")
+    XCTAssertFalse(bowlsFill.exists && bowlsRow.exists, "one Bowl Games entry")
+    XCTAssertLessThan(fill.frame.minY, (bowlsFill.exists ? bowlsFill : bowlsRow).frame.minY, "bracket before Bowl Games")
+    XCTAssertFalse(element("home-contest-cfb-2026-championship-week").exists, "no Championship Week on Home")
+
+    let header = app.staticTexts["Postseason"]
+    XCTAssertTrue(header.exists)
+    for below in ["This week", "Join another contest", "Your groups"] where app.staticTexts[below].exists {
+      XCTAssertLessThan(header.frame.minY, app.staticTexts[below].frame.minY, "Postseason above \(below)")
+    }
+    // CFB's regular season is over locally: no CFB season card or join row.
+    XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Season standings are final")).count, 0)
+    XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "CFB", "One underdog a week")).count, 0)
+    shot("00a-home-postseason-top")
+  }
+
+  /// CFB's regular season is over locally: the Games and My Pick tabs open
+  /// on the postseason contests, never a week (1.3.9).
+  func testCfbGamesAndMyPickShowPostseasonNotWeeks() throws {
+    guard mode == "open" else { throw XCTSkip("needs mode=open") }
+    app.launch()
+    XCTAssertTrue(element("home-fill-bracket").waitForExistence(timeout: 25))
+    let weekText = NSPredicate(format: "label CONTAINS %@", "Week 1")
+
+    app.tabBars.buttons["Games"].tap()
+    let cfb = app.buttons["CFB"].firstMatch
+    if cfb.waitForExistence(timeout: 5) && cfb.isHittable { cfb.tap() }
+    XCTAssertTrue(element("cfb-postseason-intro").waitForExistence(timeout: 15), "Games (CFB) opens on the postseason")
+    XCTAssertTrue(element("cfb-fill-bracket").waitForExistence(timeout: 10), "the bracket card")
+    XCTAssertTrue(element("cfb-fill-cfb-2026-bowl-games").exists || element("cfb-contest-cfb-2026-bowl-games").exists, "Bowl Games")
+    XCTAssertEqual(app.staticTexts.matching(weekText).count, 0, "no CFB week on Games")
+    shot("13-games-cfb-postseason")
+
+    app.tabBars.buttons["My Pick"].tap()
+    XCTAssertTrue(element("cfb-postseason-intro").waitForExistence(timeout: 15), "My Pick (CFB) shows the postseason")
+    XCTAssertEqual(app.staticTexts.matching(weekText).count, 0, "no CFB week on My Pick")
+    shot("14-mypick-cfb-postseason")
   }
 
   // MARK: Locked

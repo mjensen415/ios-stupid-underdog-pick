@@ -1,25 +1,36 @@
 import SwiftUI
 import Supabase
 
-/// Home card while the bracket is open and mine isn't finished.
-struct FillBracketCard: View {
-  let contest: Contest
-  let picked: Int
+/// Home's dark card while a contest still needs your picks: "Fill out your
+/// CFP bracket" or "Make your 10 bowl picks" (HomePostseason decides).
+struct PostseasonFillCard: View {
+  let title: String
+  let detail: String
+  /// Some picks made: the button reads "Finish" instead of "Start".
+  let started: Bool
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
-    HStack(spacing: BoldTheme.Space.s3) {
+    // At accessibility sizes the button goes under the text, or long words
+    // ("bracket") get clipped beside it.
+    let layout = typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: BoldTheme.Space.s3))
+      : AnyLayout(HStackLayout(spacing: BoldTheme.Space.s3))
+    layout {
       VStack(alignment: .leading, spacing: 4) {
-        Text("Fill out your CFP bracket")
+        Text(title)
           .font(BoldTheme.Fonts.body(17, weight: .bold))
           .foregroundColor(Color(hex: 0xF2EFE3))
           .fixedSize(horizontal: false, vertical: true)
-        Text(detail)
-          .font(BoldTheme.Fonts.body(13))
-          .foregroundColor(Color(hex: 0xF2EFE3).opacity(0.75))
-          .fixedSize(horizontal: false, vertical: true)
+        if !detail.isEmpty {
+          Text(detail)
+            .font(BoldTheme.Fonts.body(13))
+            .foregroundColor(Color(hex: 0xF2EFE3).opacity(0.75))
+            .fixedSize(horizontal: false, vertical: true)
+        }
       }
-      Spacer(minLength: 8)
-      Text(picked == 0 ? "Start" : "Finish")
+      if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+      Text(started ? "Finish" : "Start")
         .font(BoldTheme.Fonts.body(15, weight: .bold))
         .foregroundColor(BoldTheme.Colors.text)
         .lineLimit(1).fixedSize()
@@ -32,14 +43,8 @@ struct FillBracketCard: View {
     .background(RoundedRectangle(cornerRadius: BoldTheme.Radius.card, style: .continuous).fill(BoldTheme.Colors.text))
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
-    .accessibilityLabel("Fill out your CFP bracket. \(detail)")
-    .accessibilityHint("Opens the bracket")
-  }
-
-  private var detail: String {
-    let lock = contest.bracketLockAt.map { BracketLogic.lockShort($0) }
-    let progress = picked == 0 ? "11 picks" : "\(picked) of 11 picked"
-    return [progress, lock].compactMap { $0 }.joined(separator: " · ")
+    .accessibilityLabel(detail.isEmpty ? title : "\(title). \(detail)")
+    .accessibilityHint("Opens the contest")
   }
 }
 

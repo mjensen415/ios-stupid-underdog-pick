@@ -32,13 +32,20 @@ final class ContestPickUITests: XCTestCase {
 
   /// Home -> Postseason card -> the contest's Picks tab.
   private func openContest() {
-    // The card reads "2026 Bowl Games, open, ..." to VoiceOver.
-    let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "2026 Bowl Games")).firstMatch
-    XCTAssertTrue(card.waitForExistence(timeout: 20), "Home shows the open contest")
+    // 1.3.9: "Make your N bowl picks" until every pick is in, then the row.
+    let fill = app.descendants(matching: .any)["home-fill-cfb-2026-bowl-games"]
+    let row = app.descendants(matching: .any)["home-contest-cfb-2026-bowl-games"]
+    XCTAssertTrue(fill.waitForExistence(timeout: 20) || row.exists, "Home shows the open contest")
+    let card = fill.exists ? fill : row
     // Clear the floating tab bar before tapping.
     for _ in 0..<3 where !card.isHittable { app.swipeUp() }
-    card.tap()
-    XCTAssertTrue(app.staticTexts["contest-usage"].waitForExistence(timeout: 15))
+    // Home reloads its cards on appear; a tap mid-reload can miss, so retry.
+    let usage = app.staticTexts["contest-usage"]
+    for _ in 0..<3 where !usage.exists {
+      (fill.exists ? fill : row).tap()
+      _ = usage.waitForExistence(timeout: 8)
+    }
+    XCTAssertTrue(usage.waitForExistence(timeout: 7))
   }
 
   private func usage(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
