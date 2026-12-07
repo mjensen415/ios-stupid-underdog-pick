@@ -15,6 +15,12 @@ final class AppState: ObservableObject {
   /// custom-scheme) is opened. Consumed by RootView's full-screen cover,
   /// which works regardless of whether the user is signed in yet.
   @Published var pendingGroupJoinToken: String?
+  /// Set by DeepLinkHandler for sup://contests/{id} (or /contests/{id} on the
+  /// site). HomeView switches to Home, pushes the contest, then clears it.
+  @Published var requestedContestId: String?
+  /// For an https contest link: where to send it in Safari if the app can't
+  /// open that contest (see DeepLinkHandler.safariURL).
+  @Published var requestedContestWebURL: URL?
   /// Set by HomeView's card CTAs to request MainTabView switch to a given
   /// tab index (e.g. "Make Your Pick" -> Games tab). MainTabView consumes
   /// and resets it -- same request/consume pattern as pendingGroupJoinToken.

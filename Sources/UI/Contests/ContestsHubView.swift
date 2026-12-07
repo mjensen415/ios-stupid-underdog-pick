@@ -62,7 +62,7 @@ struct ContestsHubView: View {
 
   private func row(_ c: Contest) -> some View {
     NavigationLink {
-      ContestDetailView(contest: c)
+      ContestDestination(contest: c)
     } label: {
       ContestSummaryRow(contest: c)
     }
@@ -100,7 +100,7 @@ struct ContestSummaryRow: View {
           .fixedSize(horizontal: false, vertical: true)
       }
       Spacer(minLength: 8)
-      SupPill(text: contest.isOpen ? "Open" : "Final", kind: contest.isOpen ? .action : .gray)
+      SupPill(text: pillText, kind: acceptingPicks ? .action : .gray)
       Image(systemName: "chevron.right")
         .font(.system(size: 13, weight: .semibold))
         .foregroundColor(BoldTheme.Colors.textFaint)
@@ -110,20 +110,42 @@ struct ContestSummaryRow: View {
     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     .background(RoundedRectangle(cornerRadius: BoldTheme.Radius.card, style: .continuous).fill(BoldTheme.Colors.card))
     .overlay(alignment: .leading) {
-      if contest.isOpen {
+      if acceptingPicks {
         UnevenRoundedRectangle(topLeadingRadius: BoldTheme.Radius.card, bottomLeadingRadius: BoldTheme.Radius.card, style: .continuous)
           .fill(BoldTheme.Colors.gold).frame(width: 5)
       }
     }
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
-    .accessibilityLabel("\(contest.name), \(contest.isOpen ? "open" : "final"), \(detail)")
+    .accessibilityLabel("\(contest.name), \(pillText.lowercased()), \(detail)")
     .accessibilityHint("Opens the contest")
   }
 
+  /// A bracket stays "open" on the server after it locks (results still come in).
+  private var bracketLocked: Bool { contest.isBracket && (contest.bracketLockAt.map { $0 <= Date() } ?? false) }
+  private var acceptingPicks: Bool { contest.isOpen && !bracketLocked }
+  private var pillText: String { acceptingPicks ? "Open" : contest.isOpen ? "Locked" : "Final" }
+
   private var detail: String {
+    if contest.isBracket {
+      // "Locks Fri Dec 18 · 11 picks", "Locked · 11 picks" after the first kickoff.
+      let lock = contest.bracketLockAt.map { $0 > Date() ? BracketLogic.lockShort($0) : "Locked" } ?? "Lock time coming soon"
+      return contest.isOpen ? "\(lock) · 11 picks" : "11 picks · 1, 2, 4, 8 points"
+    }
     let n = contest.game_count
     let picks = contest.default_picks_per_user == 1 ? "1 pick" : "\(contest.default_picks_per_user) picks"
     return "\(ContestLogic.dateRange(contest.first_kickoff, contest.last_kickoff)) · \(n) \(n == 1 ? "game" : "games") · \(picks)"
+  }
+}
+
+/// Where a contest card goes: the bracket screen or the 1-to-N picks screen.
+struct ContestDestination: View {
+  let contest: Contest
+  var body: some View {
+    if contest.isBracket {
+      BracketScreen(contest: contest)
+    } else {
+      ContestDetailView(contest: contest)
+    }
   }
 }
