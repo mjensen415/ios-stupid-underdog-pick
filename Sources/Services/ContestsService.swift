@@ -30,7 +30,7 @@ struct ContestsService {
     let cfp = Dictionary(links.map { ($0.game_id, $0.is_cfp) }, uniquingKeysWith: { a, _ in a })
 
     async let namedRes = client.from("v_games_named")
-      .select("id, start_time, status, home_team_id, away_team_id, home_name, away_name, home_short, away_short, home_logo_url, away_logo_url, latest_spread, home_points, away_points, picks_locked")
+      .select("id, start_time, status, home_team_id, away_team_id, home_name, away_name, home_short, away_short, home_logo_url, away_logo_url, latest_spread, closing_spread, home_points, away_points, picks_locked")
       .in("id", values: ids).execute()
     // notes (the bowl name) isn't on v_games_named.
     async let notesRes = client.from("games").select("id, notes").in("id", values: ids).execute()

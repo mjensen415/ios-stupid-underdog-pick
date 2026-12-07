@@ -38,6 +38,11 @@ struct ContestsHubView: View {
             ForEach(hub.recentlyClosed) { c in row(c) }
           }
         }
+
+        // 1.3.10: finished regular seasons (read-only archive).
+        sectionLabel("Past seasons")
+          .padding(.top, BoldTheme.Space.s3)
+        PastSeasonsList(sport: "cfb")
       }
       .padding(.horizontal, BoldTheme.Space.margin)
       .padding(.vertical, BoldTheme.Space.s3)

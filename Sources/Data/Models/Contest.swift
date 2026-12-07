@@ -70,6 +70,8 @@ struct ContestGame: Decodable, Identifiable, Equatable {
   var home_logo_url: String? = nil
   var away_logo_url: String? = nil
   let latest_spread: Double?
+  /// The line at kickoff; web's dogWinners() prefers it to latest_spread.
+  var closing_spread: Double? = nil
   var home_points: Int? = nil
   var away_points: Int? = nil
   var picks_locked: Bool? = nil
@@ -80,7 +82,7 @@ struct ContestGame: Decodable, Identifiable, Equatable {
   /// from games and contest_games, so they're left out of decoding.
   enum CodingKeys: String, CodingKey {
     case id, start_time, status, home_team_id, away_team_id, home_name, away_name, home_short, away_short,
-         home_logo_url, away_logo_url, latest_spread, home_points, away_points, picks_locked
+         home_logo_url, away_logo_url, latest_spread, closing_spread, home_points, away_points, picks_locked
   }
 
   var homeLabel: String { home_short ?? home_name }

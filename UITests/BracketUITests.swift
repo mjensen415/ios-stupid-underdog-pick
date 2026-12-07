@@ -299,6 +299,61 @@ final class BracketUITests: XCTestCase {
     shot("14-mypick-cfb-postseason")
   }
 
+  // MARK: Past seasons (1.3.10)
+
+  /// Needs Scripts/e2e/seed_archive_e2e.sql: the 2026 regular season is
+  /// final (rival-1 24, e2e-player 14, rival-2 7; week 2 scoreless, week 6
+  /// a tie, no pick in week 7). Reached from the hub, never from Home.
+  func testPastSeasonsArchive() throws {
+    guard mode == "open" else { throw XCTSkip("needs mode=open") }
+    app.launch()
+    XCTAssertTrue(element("home-fill-bracket").waitForExistence(timeout: 25))
+    XCTAssertFalse(element("past-season-2026").exists, "nothing about the archive on Home")
+
+    app.buttons["All"].firstMatch.tap()
+    let season = element("past-season-2026")
+    for _ in 0..<5 where !(season.exists && season.isHittable) { app.swipeUp() }
+    XCTAssertTrue(season.waitForExistence(timeout: 10), "Past seasons lists 2026")
+    tapCard(season, until: element("archive-tabs"))
+    XCTAssertTrue(app.navigationBars["2026 CFB Season · Final"].waitForExistence(timeout: 10))
+
+    // Standings: everyone, my row highlighted.
+    let me = element("archive-me")
+    XCTAssertTrue(me.waitForExistence(timeout: 15))
+    XCTAssertTrue(me.label.contains("E2E Player (you)") && me.label.contains("14"), me.label)
+    XCTAssertTrue(app.staticTexts["Rival One"].exists)
+    shot("15-archive-standings")
+
+    // Per group (the seed puts e2e-player and rival-1 in E2E Crew).
+    XCTAssertTrue(element("archive-scope").waitForExistence(timeout: 10), "scope menu for my CFB group")
+    element("archive-scope").tap()
+    app.buttons["E2E Crew"].firstMatch.tap()
+    XCTAssertTrue(element("archive-me").waitForExistence(timeout: 15), "my row in the group board")
+    XCTAssertFalse(app.staticTexts["Rival Two"].exists, "only group members")
+    shot("15b-archive-standings-group")
+    element("archive-scope").tap()
+    app.buttons["Everyone"].firstMatch.tap()
+
+    // Weeks: winners, ties, scoreless weeks, my pick.
+    app.buttons["Weeks"].tap()
+    let w1 = element("archive-week-1")
+    XCTAssertTrue(w1.waitForExistence(timeout: 15))
+    XCTAssertTrue(w1.label.contains("Rival One"), w1.label)
+    XCTAssertTrue(element("archive-week-2").label.contains("Nobody cashed a dog"))
+    XCTAssertTrue(element("archive-week-3").label.contains("won, +3.5"), element("archive-week-3").label)
+    XCTAssertTrue(element("archive-week-6").label.contains("Tie: E2E Player and Rival Two"))
+    shot("16-archive-weeks")
+    let w7 = element("archive-week-7")
+    for _ in 0..<4 where !w7.isHittable { app.swipeUp() }
+    XCTAssertTrue(w7.label.contains("You: No pick"), w7.label)
+
+    // Championship Week: headline + board.
+    app.swipeDown(); app.swipeDown()
+    app.buttons["Champ Week"].tap()
+    XCTAssertTrue(element("archive-cw-headline").waitForExistence(timeout: 15))
+    shot("17-archive-championship-week")
+  }
+
   // MARK: Locked
 
   /// After the lock: results and leaderboard, and no way to edit.

@@ -283,6 +283,7 @@ struct LeaderboardService {
       .eq("season", value: season)
       .eq("week", value: week)
       .eq("sport", value: sport)
+      .is("group_id", value: nil) // global rows only; group rows would double players up
       .order("points", ascending: false)
       .execute()
 
