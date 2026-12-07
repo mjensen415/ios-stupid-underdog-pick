@@ -34,6 +34,8 @@ struct LeaderboardView: View {
   @EnvironmentObject private var appState: AppState
   @StateObject private var scopeVM = LeaderboardScopeViewModel()
   @State private var selection: Int = 0 // 0 weekly, 1 season
+  /// CFB after its regular season: postseason boards, no weekly board (1.3.9).
+  private var cfbAfterSeason: Bool { appState.currentGame == .cfb && appState.cfbRegularSeasonOver == true }
   @State private var pickemsSeason: Int?
   @State private var pickemsWeek: Int?
   @State private var pickemsLastGame: PickemsGameRow?
@@ -108,23 +110,28 @@ struct LeaderboardView: View {
             }
           }
 
-          Picker("Mode", selection: $selection) {
-            Text("Weekly").tag(0)
-            Text("Season").tag(1)
-          }
-          .pickerStyle(.segmented)
-          .padding(.horizontal)
-
-          if selection == 0 {
-            WeeklyLeaderboardView(sport: appState.currentGame.rawValue, groupSlug: activeGroupSlug)
+          if cfbAfterSeason {
+            CfbAfterSeasonBoards(groupSlug: activeGroupSlug)
           } else {
-            SeasonLeaderboardView(sport: appState.currentGame.rawValue, groupSlug: activeGroupSlug)
+            Picker("Mode", selection: $selection) {
+              Text("Weekly").tag(0)
+              Text("Season").tag(1)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+
+            if selection == 0 {
+              WeeklyLeaderboardView(sport: appState.currentGame.rawValue, groupSlug: activeGroupSlug)
+            } else {
+              SeasonLeaderboardView(sport: appState.currentGame.rawValue, groupSlug: activeGroupSlug)
+            }
           }
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(BoldTheme.Colors.bgPage.ignoresSafeArea())
-      .navigationTitle(selection == 0 ? "Weekly Leaderboard" : "Season")
+      .navigationTitle(cfbAfterSeason ? "Leaderboard" : selection == 0 ? "Weekly Leaderboard" : "Season")
+      .task { if appState.cfbRegularSeasonOver == nil { await appState.loadCfbSeasonFlag() } }
       .toolbarBackground(BoldTheme.Colors.bgPage, for: .navigationBar)
       .toolbarBackground(.visible, for: .navigationBar)
       // Frost's bgPage is light now (was dark under Bold), so nav bar

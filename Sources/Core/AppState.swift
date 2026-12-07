@@ -39,6 +39,21 @@ final class AppState: ObservableObject {
   /// Groups can be visited long after the switch happened.
   @Published var currentGame: CurrentGame = .cfb
 
+  /// CFB's regular-season-over flag (M11). On: no CFB weeks on the main
+  /// screens; Games and My Pick show the postseason instead (1.3.9).
+  /// Nil until loaded (Home's load or the Games tab sets it).
+  @Published var cfbRegularSeasonOver: Bool?
+
+  func loadCfbSeasonFlag() async {
+    guard let client else { return }
+    if let ctx = try? await ContextService(client: client).getCurrentContext(sport: "cfb") {
+      cfbRegularSeasonOver = ctx.regularSeasonOver
+    } else if cfbRegularSeasonOver == nil {
+      // Unknown: fall back to the weekly screens rather than spin forever.
+      cfbRegularSeasonOver = false
+    }
+  }
+
   /// Set once per session by RootView's launch check (app_version_config)
   /// when the App Store has a newer build than this one. Nil means either
   /// no check has completed yet or the app is current -- UpdateBanner

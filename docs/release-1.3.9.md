@@ -1,12 +1,31 @@
-# 1.3.9 (24) release notes
+# 1.3.9 (25) release notes
 
-1.3.9 adds the native CFP bracket. It's built on exactly what shipped as 1.3.8 (23): branch `feat/1.3.8-native-contests` at `889319b`. Build 24 has never been uploaded, so it's free to use.
+1.3.9 adds the native CFP bracket. It's built on exactly what shipped as 1.3.8 (23): branch `feat/1.3.8-native-contests` at `889319b`. Build 24 was never uploaded; build 25 adds the Home changes below.
 
 **Deadline:** submit with an expedited review request by **Wed Dec 9**. Brackets lock **Fri Dec 18, 5:00 PM PT**.
 
+## What's in build 25
+
+- **Home leads with Postseason**, above This week: the CFP Bracket, then Bowl Games (once it opens), then anything else open.
+- **One entry per contest.** Until your bracket is complete (11 picks and the tiebreaker saved), Home shows only the dark "Fill out your CFP bracket" card. After that, only the row: "11/11 picked · Locks Fri Dec 18", then points and rank after the lock. Bowl Games works the same way: a "Make your 10 bowl picks" card, then the progress row.
+- **No CFB weeks on any main screen** once the CFB regular-season-over flag is on (it is in production). NFL is unchanged.
+  - Home: no CFB weekly pick block, CFB season-over card, CFB join row, CFB "Dogs that won last week" list, or Championship Week.
+  - Games tab, CFB: opens on the postseason contests (same cards as Home, plus Finished contests). No week picker, no Week 13 slate. CFB hand-offs from Home or the live ticker land there too.
+  - My Pick tab, CFB: the postseason contests instead of the "CFB · Week 13" card and weekly history (older seasons are still in the season menu).
+  - Leaderboards (Settings → Leaderboard, Groups → global board), CFB: "Postseason" (default) or "Past seasons" (final season standings, with the existing season picker). No weekly board.
+  - CFB group pages: "Final standings" (season board) only; no "This week" toggle or week pills.
+
+### CFB week numbers still in the app
+
+- **Settings → Pick history:** lists past picks with week labels (history, not a main screen).
+- **My Pick tab with an older season chosen** in its season menu: weekly history for that season.
+- **Pro (Track record / Underdog board):** week labels on the paid Pro screens.
+- **Code paths that are no longer reachable for CFB** while the flag is on: the weekly Games slate, Week picker, Pick confirm sheet and Weekly leaderboard.
+- The full 2026 regular season (weeks, winners, my pick per week) comes back only in the 1.3.10 "Past seasons" archive.
+
 ## What's New (App Store)
 
-Fill out your College Football Playoff bracket right in the app. Pick every round, from the first round to the national title, choose your champion, and set your tiebreaker. Your picks are saved as you go until you save the bracket. After the first kickoff, follow your results and the leaderboard, for everyone or just your groups. Free to play, always.
+Fill out your College Football Playoff bracket right in the app. Pick every round, from the first round to the national title, choose your champion, and set your tiebreaker. Your picks are saved as you go until you save the bracket. After the first kickoff, follow your results and the leaderboard, for everyone or just your groups. Postseason contests now lead Home, and CFB opens on the postseason now that the regular season is over. Free to play, always.
 
 ## Promotional text (optional, 170 characters max)
 
@@ -20,7 +39,7 @@ Paste into App Store Connect → version 1.3.9 → App Review Information → No
 >
 > This update adds our College Football Playoff bracket contest. To reach it:
 > 1. Sign in with the demo account above.
-> 2. On the Home tab, tap "Fill out your CFP bracket" (or scroll to Postseason and tap "2026 CFP Bracket").
+> 2. On the Home tab, tap "Fill out your CFP bracket" at the top, under Postseason.
 > 3. Pick a winner in each first-round game, then tap "Next round" to move through the quarterfinals, semifinals and national title.
 > 4. Tap "Review bracket", enter a tiebreaker (total points in the title game), and tap "Save bracket".
 > 5. "Leaderboard" (top right) shows the standings. Other players' brackets become visible after the first playoff game kicks off on December 18.
@@ -38,16 +57,16 @@ Where: App Store Connect → Contact Us → App Review → Request an Expedited 
 ## Upload and submit
 
 1. Open the server side:
-   - Open the bracket (`cfb-2026-cfp-bracket` → `open`) once the seeds are final.
+   - The bracket (`cfb-2026-cfp-bracket`) must be `open`. It was open in production on Dec 7.
    - Live 1.3.8 handles this safely: it hides the bracket. See "Live 1.3.8 with the bracket open" below.
-2. In `~/Desktop/Code Projects/ios-sup-postseason` on branch `feat/1.3.9-cfp-bracket`, run `xcodegen generate`, then open `Stupid Underdog Pick.xcodeproj`.
-3. Check Signing & Capabilities: team 8HDX48DM4U, bundle `com.stupidunderdogpick.app`, version **1.3.9**, build **24**.
+2. In `~/Desktop/Code Projects/ios-sup-postseason` on `main` (after the build-25 Home PR is merged; `git switch main && git pull`), run `xcodegen generate`, then open `Stupid Underdog Pick.xcodeproj`.
+3. Check Signing & Capabilities: team 8HDX48DM4U, bundle `com.stupidunderdogpick.app`, version **1.3.9**, build **25**.
    - This is the SwiftUI app. Don't archive `winner-circle-dev/ios/App/App.xcodeproj`, the Capacitor shell that showed up as "App 1.0 (1)".
 4. Choose scheme "Stupid Underdog Pick" and destination "Any iOS Device (arm64)", then Product → Archive.
-5. In the Organizer, check the archive reads **Stupid Underdog Pick 1.3.9 (24)**. Then Distribute App → App Store Connect → Upload.
+5. In the Organizer, check the archive reads **Stupid Underdog Pick 1.3.9 (25)**. Then Distribute App → App Store Connect → Upload.
 6. In App Store Connect:
    - Add a new iOS version **1.3.9** (the "+" next to iOS App). 1.3.8 is live, so it can't be edited.
-   - Once processing finishes, select build 24.
+   - Once processing finishes, select build 25.
    - Paste What's New and the App Review notes above, and check the demo account still signs in.
    - Submit for review, then file the expedited request.
 7. Release: manual, or automatic after approval. Either works.
