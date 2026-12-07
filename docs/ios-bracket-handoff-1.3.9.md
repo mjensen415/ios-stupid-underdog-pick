@@ -1,6 +1,6 @@
 # Native CFP bracket, 1.3.9 (24): handoff, Dec 6 2026
 
-Branch `feat/1.3.9-cfp-bracket`, built on what shipped as 1.3.8 (23): `feat/1.3.8-native-contests` at `889319b` (iOS PR 8). Nothing is merged, uploaded or submitted, and no production data was written. Release steps, What's New, App Review notes and the expedited text are in `docs/release-1.3.9.md`.
+Branch `feat/1.3.9-cfp-bracket` (iOS PR 9, against `main`), built on what shipped as 1.3.8 (23): `889319b`. PR 9 isn't merged, uploaded or submitted, and no production data was written. Release steps, What's New, App Review notes and the expedited text are in `docs/release-1.3.9.md`.
 
 **Target:** submitted with an expedited review request by **Wed Dec 9**. Brackets lock **Fri Dec 18, 5:00 PM PT**.
 
@@ -105,15 +105,14 @@ In production, every field 1.3.8's model requires is `NOT NULL` for the bracket 
 
 ## iOS PRs 5, 7 and 8
 
-| PR | What | Recommendation |
-| --- | --- | --- |
-| 8: 1.3.8 (23) native contests, stacked on 7 | Exactly what shipped as 1.3.8. Contains all of 5 and 7 | **Keep and merge.** Retarget it to `main` and merge, so `main` matches the App Store. 1.3.9 is stacked on it. |
-| 7: 1.3.7 (22) banner overlap | Contained in 8 | **Close** once 8 is merged into `main`. |
-| 5: 1.3.7 (20) postseason banner | Contained in 7 and 8. Its "make your picks on the web" banner was removed in 1.3.8 | **Close.** |
+Done on Dec 6, with Matt's go:
+
+- **PR 8** (1.3.8 (23), exactly what shipped) was retargeted to `main` and merged with a merge commit, so `main` now matches the App Store.
+- **PRs 7 and 5** (1.3.7) were contained in PR 8. GitHub marked them merged automatically once their commits reached `main`.
+- **PR 9** (this branch) now targets `main`.
 
 ## Open questions for Matt
 
 1. **Demo account.** The App Review notes point to the existing review account in App Store Connect. Is it still valid? I didn't create or change any account.
-2. **PR order.** OK to retarget PR 8 to `main` and merge it, then close 5 and 7? After that, the 1.3.9 PR can be retargeted to `main` too.
-3. **AASA timing.** Merge PR 103 right after 1.3.9 is approved, or wait a week or two? People still on 1.3.8 get a silent no-op from website bracket links.
-4. **Shipped commit.** I assumed 1.3.8 (23) was archived from `889319b`, the head of PR 8. If it came from somewhere else, tell me and I'll rebase.
+2. **AASA timing.** Merge PR 103 right after 1.3.9 is approved, or wait a week or two? People still on 1.3.8 get a silent no-op from website bracket links.
+3. **Shipped commit.** I assumed 1.3.8 (23) was archived from `889319b`, the head of PR 8. If it came from somewhere else, tell me and I'll rebase.
