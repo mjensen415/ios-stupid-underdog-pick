@@ -183,7 +183,7 @@ struct ProTeamView: View {
   var body: some View {
     let dog = TeamHistory.roleRecord(games, .dog)
     let fav = TeamHistory.roleRecord(games, .fav)
-    let next = games.filter { !$0.game.final }.sorted { $0.game.startTime < $1.game.startTime }.first
+    let next = games.filter { !$0.game.final && $0.game.startTime > Date() }.sorted { $0.game.startTime < $1.game.startTime }.first
     let seasons: [Int] = season.map { Array(TeamHistoryService.seasons($0).reversed()) } ?? []
     return ZStack {
       BoldTheme.Colors.bgPage.ignoresSafeArea()
@@ -274,7 +274,7 @@ struct ProTeamView: View {
           Text(lineText(g.line)).font(BoldTheme.Fonts.mono(12, weight: g.role == .dog ? .bold : .regular))
             .foregroundColor(g.role == .dog ? BoldTheme.Colors.goldDeep : BoldTheme.Colors.text)
             .frame(minWidth: 44, alignment: .trailing)
-          Text(g.result.map { "\($0) \(g.pf ?? 0)–\(g.pa ?? 0)" } ?? "Upcoming").font(BoldTheme.Fonts.mono(12))
+          Text(g.result.map { "\($0) \(g.pf ?? 0)–\(g.pa ?? 0)" } ?? (g.game.startTime > Date() ? "Upcoming" : "No result")).font(BoldTheme.Fonts.mono(12))
             .foregroundColor(g.result == "W" ? BoldTheme.Colors.green : BoldTheme.Colors.textDim)
             .frame(minWidth: 64, alignment: .trailing)
           Text(g.supPts > 0 ? "+\(jsNumber(g.supPts))" : "–").font(BoldTheme.Fonts.mono(12, weight: .bold))
