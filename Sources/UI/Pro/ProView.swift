@@ -92,7 +92,11 @@ struct ProView: View {
       }
       .padding(BoldTheme.Space.cardPad)
       NavigationLink { UnderdogBoardView() } label: {
-        listToolRow(title: "Underdog Board", blurb: "This week's CFB dogs by line, with the market's win chance.")
+        listToolRow(title: "Underdog Board", blurb: "This week's CFB dogs (every bowl, in bowl season) by line, with the market's win chance.")
+      }
+      .buttonStyle(.plain)
+      NavigationLink { ProTeamsView() } label: {
+        listToolRow(title: "Team history", blurb: "Every team's record as a dog and a favorite, last two seasons.")
       }
       .buttonStyle(.plain)
       listToolRow(title: "Last 3", blurb: "Each team's recent form, on every pick card.", chevron: false)

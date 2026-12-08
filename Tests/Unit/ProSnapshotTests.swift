@@ -34,6 +34,16 @@ final class ProSnapshotTests: XCTestCase {
     try await snapshot(NavigationStack { UnderdogBoardView() }, pro: pro, name: "pro-04-underdog-board", wait: 4)
   }
 
+  func testTeamHistoryList() async throws {
+    let pro = ProStore(); pro._setForTesting(hasPro: true, optin: .none)
+    try await snapshot(NavigationStack { ProTeamsView() }, pro: pro, name: "pro-08-team-history", wait: 5)
+  }
+
+  func testTeamPage() async throws {
+    let pro = ProStore(); pro._setForTesting(hasPro: true, optin: .none)
+    try await snapshot(NavigationStack { ProTeamView(team: "USC") }, pro: pro, name: "pro-09-team-usc", wait: 5)
+  }
+
   func testTrackRecord() async throws {
     try await snapshot(NavigationStack { TrackRecordView() }, pro: ProStore(), name: "pro-05-track-record", wait: 4)
   }
