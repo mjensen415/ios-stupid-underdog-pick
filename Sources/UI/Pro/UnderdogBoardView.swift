@@ -19,6 +19,8 @@ struct BoardDog: Identifiable, Equatable {
   let market: Double?
   /// Positive = SUP pays more points than the market thinks the dog needs.
   let lineValue: Double?
+  /// Bowl / CFP name (CFBD notes), postseason only.
+  var event: String? = nil
 
   /// From a home-relative spread and the market snapshot. The snapshot names
   /// its own dog; if it disagrees with ours, flip its numbers to our side
@@ -52,6 +54,7 @@ struct UnderdogBoardView: View {
   @State private var week: Int?
   @State private var loaded = false
   @State private var sort: Sort = .line
+  @State private var history: [String: TeamSummary] = [:]
 
   private var isPro: Bool { pro.isPro(admin: featureFlags.isAdmin) }
 
@@ -69,10 +72,10 @@ struct UnderdogBoardView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
           VStack(alignment: .leading, spacing: 4) {
-            Text("SUP Pro · CFB\(week.map { " · Week \(formatWeekLabel($0))" } ?? "")")
+            Text("SUP Pro · CFB\(week.map { " · \(ProWeek.label($0))" } ?? "")")
               .font(BoldTheme.Fonts.body(13, weight: .semibold)).foregroundColor(BoldTheme.Colors.textDim)
             Text("Underdog Board").font(BoldTheme.Fonts.body(28, weight: .bold)).foregroundColor(BoldTheme.Colors.text)
-            Text("Every lined dog this week. Market = the prediction market's chance the dog wins outright. Value = points SUP pays beyond the market's fair line.")
+            Text("Every lined dog \(ProWeek.period(week)). Market = the prediction market's chance the dog wins outright. Value = points SUP pays beyond the market's fair line. Under each dog: its record as a dog over the last two seasons. Tap a dog for its team history.")
               .font(BoldTheme.Fonts.body(14)).foregroundColor(BoldTheme.Colors.textDim)
               .fixedSize(horizontal: false, vertical: true)
           }
@@ -84,11 +87,12 @@ struct UnderdogBoardView: View {
             if !loaded {
               ProgressView().frame(maxWidth: .infinity).padding(.top, 30)
             } else if rows.isEmpty {
-              Text("No lined games left this week.").font(BoldTheme.Fonts.body(14)).foregroundColor(BoldTheme.Colors.textDim)
+              Text("No lined games left \(ProWeek.period(week)).").font(BoldTheme.Fonts.body(14)).foregroundColor(BoldTheme.Colors.textDim)
             } else {
               VStack(spacing: 0) {
                 ForEach(sorted) { r in
-                  row(r)
+                  NavigationLink { ProTeamView(team: r.dog) } label: { row(r) }
+                    .buttonStyle(.plain)
                   if r.id != sorted.last?.id { Divider().overlay(BoldTheme.Colors.border) }
                 }
               }
@@ -117,6 +121,14 @@ struct UnderdogBoardView: View {
         Text("\(r.homeDog ? "vs" : "@") \(r.opp) · \(kickoff(r.startTime))")
           .font(BoldTheme.Fonts.body(13)).foregroundColor(BoldTheme.Colors.textDim)
           .fixedSize(horizontal: false, vertical: true)
+        if let e = r.event {
+          Text(e).font(BoldTheme.Fonts.body(12)).foregroundColor(BoldTheme.Colors.textDim)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        if let h = TeamHistory.dogLine(history[r.dog]) {
+          Text(h).font(BoldTheme.Fonts.body(12, weight: .semibold)).foregroundColor(BoldTheme.Colors.goldDeep)
+            .fixedSize(horizontal: false, vertical: true)
+        }
       }
       Spacer(minLength: 6)
       Text("+\(jsNumber(r.line))").font(BoldTheme.Fonts.display(22)).foregroundColor(BoldTheme.Colors.text)
@@ -144,16 +156,18 @@ struct UnderdogBoardView: View {
   private func load() async {
     defer { loaded = true }
     guard let client, let ctx = try? await ContextService(client: client).getCurrentContext(sport: "cfb") else { return }
-    week = ctx.week
+    // After the regular season the board shows the bowls (week 101).
+    let wk = ProWeek.week(current: ctx.week, regularSeasonOver: ctx.regularSeasonOver)
+    week = wk
     // Raw games rows (school names, as the web board uses): market_latest
     // names its dog with the same games.home_team / away_team strings.
-    struct G: Decodable { let id: UUID; let home_team: String?; let away_team: String?; let latest_spread: Double?; let status: String?; let start_time: Date }
+    struct G: Decodable { let id: UUID; let home_team: String?; let away_team: String?; let latest_spread: Double?; let status: String?; let start_time: Date; let notes: String? }
     struct M: Decodable { let game_id: UUID; let dog_team: String?; let market_dog_win: Double?; let market_fair_spread: Double? }
     let dec = JSONDecoder()
     dec.dateDecodingStrategy = .iso8601withFallback
     guard let res = try? await client.from("games")
-      .select("id, home_team, away_team, latest_spread, status, start_time")
-      .eq("season", value: ctx.season).eq("week", value: ctx.week).eq("sport", value: "cfb")
+      .select("id, home_team, away_team, latest_spread, status, start_time, notes")
+      .eq("season", value: ctx.season).eq("week", value: wk).eq("sport", value: "cfb")
       .neq("status", value: "final")
       .order("start_time", ascending: true).execute(),
       let games = try? dec.decode([G].self, from: res.data) else { return }
@@ -167,9 +181,12 @@ struct UnderdogBoardView: View {
     }
     rows = lined.compactMap { g in
       let m = market[g.id]
-      return BoardDog.make(id: g.id, home: g.home_team ?? "Home", away: g.away_team ?? "Away", spread: g.latest_spread,
-                           startTime: g.start_time, marketDogTeam: m?.dog_team, marketDogWin: m?.market_dog_win,
-                           marketFairSpread: m?.market_fair_spread)
+      var d = BoardDog.make(id: g.id, home: g.home_team ?? "Home", away: g.away_team ?? "Away", spread: g.latest_spread,
+                            startTime: g.start_time, marketDogTeam: m?.dog_team, marketDogWin: m?.market_dog_win,
+                            marketFairSpread: m?.market_fair_spread)
+      d?.event = g.notes
+      return d
     }
+    history = (try? await TeamHistoryService(client: client).summaries(teams: rows.map(\.dog), season: ctx.season)) ?? [:]
   }
 }
